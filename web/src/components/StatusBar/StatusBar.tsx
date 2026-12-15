@@ -61,7 +61,9 @@ const Meter = ({ name, item, now, tone }: { name: string; item: Window; now: num
       <span className={styles.track}>
         <span className={`${styles.fill} ${styles[`fill_${tone}`]}`} style={{ width: `${left}%` }} />
       </span>
-      <Value tone={tone}>{`${left}%`}</Value>
+      <Value tone={tone}>{`${item.window.percentage}% gebruikt`}</Value>
+      <span className={styles.dim}>· nog {left}%</span>
+      {item.window.resetsAt > now && <span className={styles.dim}>· {timeLeft(item.window.resetsAt - now)}</span>}
     </span>
   );
 };

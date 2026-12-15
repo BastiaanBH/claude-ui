@@ -2,7 +2,7 @@ import { Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { native, type UpdateState } from '../../native';
 import { useApp } from '../../store';
-import { Knop } from '../../vertex';
+import { Knop } from '../ui/knoppen';
 import styles from './UpdateMelding.module.scss';
 
 export const updateTekst = (update: UpdateState) =>

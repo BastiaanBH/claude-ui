@@ -6,7 +6,7 @@ import { assignShortcut, comboFromEvent, formatCombo, shortcutCombo, ShortcutId,
 import { MODELS, SpeechLanguage, SpeechModel } from '../../speech/dictation';
 import { closeSettings, send, setAccent, setGeluid, setKerst, setMeldingen, setOpacity, setPromptSuggestions, setSpeech, setThema, useApp } from '../../store';
 import type { Thema } from '../../../../shared/protocol';
-import { Knop, Schakelaar, Segmentbalk } from '../../vertex';
+import { Knop, Schakelaar, Segmentbalk } from '../ui/knoppen';
 import Dialog from '../ui/Dialog';
 import { UpdateActies, updateTekst } from '../UpdateMelding/UpdateMelding';
 import styles from './SettingsPage.module.scss';

@@ -43,6 +43,131 @@
   }
 }
 
+// ── Composer-stijl ───────────────────────────────────────────────────────────
+// Rustig en plat, zoals het invoerveld: vlakken met een dunne lijn en geen schaduw, focus maakt de
+// rand alleen iets donkerder, knoppen zonder vlak die pas bij hover een achtergrond krijgen.
+// Alles bouwt op Vertex-tokens; de Vertex-componenten zelf blijven ongewijzigd.
+
+// Vlak in de flow (kaart, invoer, blok): dunne lijn, afgerond, geen schaduw.
+@mixin vlak($radius: 14px) {
+  background: var(--app-invoer);
+  border: 1px solid var(--lijn-standaard);
+  border-radius: $radius;
+}
+
+// Rand die bij focus (of hover bij klikbare vlakken) iets donkerder wordt, zonder accentgloed.
+@mixin focus-rand {
+  transition: border-color 0.15s;
+
+  &:focus-within {
+    border-color: var(--tekst-vaag);
+  }
+}
+
+// Tekstveld in composer-stijl (zoek- en invoervelden, hernoemen).
+@mixin invoer {
+  @include klein;
+  height: 32px;
+  padding: 0 var(--ruimte-3);
+  background: var(--app-invoer);
+  border: 1px solid var(--lijn-standaard);
+  border-radius: var(--vorm-md);
+  color: var(--tekst-hoofd);
+  outline: none;
+  transition: border-color 0.15s;
+
+  &::placeholder {
+    color: var(--tekst-vaag);
+  }
+
+  &:focus,
+  &:focus-within {
+    border-color: var(--tekst-vaag);
+  }
+}
+
+// Gedeelde basis van kale knoppen: geen vlak, gedempte tekst, bij hover een licht vlak.
+@mixin kaal-basis {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--vorm-sm);
+  background: transparent;
+  color: var(--tekst-gedempt);
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+
+  &:hover:not(:disabled),
+  &[aria-expanded='true'] {
+    background: var(--achtergrond-vlak);
+    color: var(--tekst-hoofd);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent-standaard);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+// Icoonknop zonder vlak (28px), zoals de knoppen onder het invoerveld.
+@mixin kale-knop($maat: 28px) {
+  @include kaal-basis;
+  width: $maat;
+  height: $maat;
+}
+
+// Tekstknop zonder vlak (28px hoog), zoals de keuzelijsten onder het invoerveld.
+@mixin kale-tekstknop {
+  @include kaal-basis;
+  @include klein;
+  gap: 5px;
+  height: 28px;
+  padding: 0 var(--ruimte-2);
+  white-space: nowrap;
+}
+
+// Hoofdactie: effen accentvlak zonder verloop of schaduw, zoals de verstuurknop.
+@mixin hoofd-knop {
+  @include body-vet;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ruimte-2);
+  height: 32px;
+  padding: 0 var(--ruimte-4);
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent-standaard);
+  color: var(--tekst-op-accent);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter 0.15s;
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent-standaard);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    background: var(--achtergrond-vlak);
+    color: var(--tekst-vaag);
+    cursor: default;
+  }
+}
+
 // Menu/popover boven de inhoud (hoogte 3).
 @mixin popover {
   background: color-mix(in srgb, var(--hoogte-3-vlak) 72%, transparent);

@@ -3,7 +3,7 @@ import type { Question, ToolItem } from '../../../../shared/protocol';
 import { useContext } from 'react';
 import { openSubagent, TabIdContext, useApp, useTabState } from '../../store';
 import Pill from '../ui/Pill';
-import { Chip } from '../../vertex';
+import { Chip } from '../ui/knoppen';
 import DiffView from './DiffView';
 import styles from './ToolCard.module.scss';
 

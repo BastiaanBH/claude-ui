@@ -8,7 +8,7 @@ import ChatSearch from './ChatSearch';
 import QuoteButton from './QuoteButton';
 import Poppetje from '../Poppetje/Poppetje';
 import ToolCard from '../ToolCard/ToolCard';
-import { Chip, Knop } from '../../vertex';
+import { Chip, Knop } from '../ui/knoppen';
 import styles from './ChatView.module.scss';
 
 /** Meegestuurde afbeeldingen als miniaturen; klik voor groot. */

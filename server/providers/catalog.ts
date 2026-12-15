@@ -109,8 +109,9 @@ const antigravityTier = (slug: string, label: string): Tier => {
   if (/\b(flash|haiku|mini|lite|nano)\b/.test(text)) {
     return 'cheap';
   }
+  // Opus altijd via Claude Code zelf (Anthropic), nooit via Antigravity.
   if (/opus/.test(text)) {
-    return 'strong';
+    return 'premium';
   }
   // Gemini 4 kost per vals.ai-test minder dan Sonnet 5.5 ($7-11 tegen $16): standaardniveau.
   return /sonnet|gemini-[34]|neon|argon|carbon|hydrogen|\bpro\b/.test(text) ? 'standard' : 'premium';

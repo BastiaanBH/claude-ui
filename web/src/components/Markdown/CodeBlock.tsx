@@ -2,7 +2,7 @@ import { Check, Copy, Play } from 'lucide-react';
 import { isValidElement, ReactNode, useRef, useState } from 'react';
 import { runInTerminal } from '../../store';
 import { cleanCommand, looksLikeCommand } from './detect';
-import { Icoonknop } from '../../vertex';
+import { Icoonknop } from '../ui/knoppen';
 import styles from './Markdown.module.scss';
 
 const SHELL_LANGUAGES = /language-(bash|sh|shell|zsh|console|shell-session)\b/;

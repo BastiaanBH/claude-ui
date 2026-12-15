@@ -2,7 +2,7 @@ import { Gauge, RefreshCw } from 'lucide-react';
 import type { TokenCount } from '../../../../shared/protocol';
 import { closeUsage, formatTokens, send, useApp, useStore } from '../../store';
 import Dialog from '../ui/Dialog';
-import { Icoonknop } from '../../vertex';
+import { Icoonknop } from '../ui/knoppen';
 import styles from './UsagePanel.module.scss';
 
 const tone = (pct: number) => (pct >= 90 ? styles.bad : pct >= 70 ? styles.warn : styles.ok);

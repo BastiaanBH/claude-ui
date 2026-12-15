@@ -1,7 +1,7 @@
 import { MessageCircleQuestion, MessageSquareText } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { answerQuestion, useStore } from '../../store';
-import { Chip, Knop } from '../../vertex';
+import { Chip, Knop } from '../ui/knoppen';
 import Dialog from '../ui/Dialog';
 import styles from './QuestionDialog.module.scss';
 

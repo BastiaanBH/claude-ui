@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { trackPreview } from '../../store';
-import { Icoonknop } from '../../vertex';
+import { Icoonknop } from './knoppen';
 import styles from './ui.module.scss';
 
 const ImagePreview = ({ src, name, onClose }: { src: string; name: string; onClose: () => void }) => {

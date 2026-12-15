@@ -22,7 +22,7 @@ import {
   useApp,
   useStore,
 } from '../../store';
-import { Chip, Knop } from '../../vertex';
+import { Chip, Knop } from '../ui/knoppen';
 import { jumpToQuote } from '../../quoteJump';
 import { loadModel, Recording, startRecording, transcribe } from '../../speech/dictation';
 import ImagePreview from '../ui/ImagePreview';

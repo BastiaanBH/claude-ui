@@ -1,0 +1,209 @@
+@use '../../stijl';
+
+// Composer-stijl voor de standaardbediening. Zelfde varianten als de Vertex-componenten, maar plat:
+// geen verloop, schaduw of accentgloed; knoppen krijgen pas bij hover een vlak.
+
+// ── Knop ─────────────────────────────────────────────────────────────────────
+
+.knop {
+  @include stijl.klein;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ruimte-2);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tekst-gedempt);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, filter 0.15s;
+
+  &:focus-visible {
+    outline: 2px solid var(--accent-standaard);
+    outline-offset: 2px;
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.icoon {
+  display: inline-flex;
+}
+
+.s {
+  height: 30px;
+  padding: 0 var(--ruimte-3);
+}
+
+.m {
+  height: 34px;
+  padding: 0 var(--ruimte-4);
+}
+
+.l {
+  @include stijl.body-vet;
+  height: 44px;
+  padding: 0 var(--ruimte-5);
+  border-radius: 10px;
+}
+
+// Hoofdactie: effen accent, zoals de verstuurknop.
+.primair {
+  background: var(--accent-standaard);
+  color: var(--tekst-op-accent);
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  &:disabled {
+    opacity: 1;
+    background: var(--achtergrond-vlak);
+    color: var(--tekst-vaag);
+  }
+}
+
+// Tweede keuze: dunne lijn zoals het invoerveld, geen vlak.
+.secundair {
+  border-color: var(--lijn-standaard);
+  color: var(--tekst-hoofd);
+
+  &:hover:not(:disabled) {
+    border-color: var(--tekst-vaag);
+    background: var(--achtergrond-vlak);
+  }
+}
+
+// Alleen tekst, zoals de knoppen onder het invoerveld.
+.tertiair {
+  &:hover:not(:disabled) {
+    background: var(--achtergrond-vlak);
+    color: var(--tekst-hoofd);
+  }
+}
+
+.destructief {
+  color: var(--status-negatief);
+
+  &:hover:not(:disabled) {
+    background: var(--status-negatief-zacht);
+  }
+}
+
+// ── Icoonknop ────────────────────────────────────────────────────────────────
+
+.ik {
+  @include stijl.kale-knop(var(--maat));
+  text-decoration: none;
+}
+
+// Getint: kaal, maar in de accentkleur (bijv. "nieuwe terminal").
+.getint {
+  color: var(--accent-standaard);
+
+  &:hover:not(:disabled) {
+    background: var(--accent-zacht);
+    color: var(--accent-standaard);
+  }
+}
+
+.ikPrimair {
+  border-radius: 8px;
+  background: var(--accent-standaard);
+  color: var(--tekst-op-accent);
+
+  &:hover:not(:disabled) {
+    background: var(--accent-standaard);
+    color: var(--tekst-op-accent);
+    filter: brightness(1.08);
+  }
+}
+
+// ── Zoekveld ─────────────────────────────────────────────────────────────────
+
+.zoekveld {
+  @include stijl.vlak(var(--vorm-md));
+  @include stijl.focus-rand;
+  display: flex;
+  align-items: center;
+  gap: var(--ruimte-2);
+  height: 34px;
+  padding: 0 var(--ruimte-3);
+  color: var(--tekst-vaag);
+
+  input {
+    @include stijl.klein;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--tekst-hoofd);
+
+    &::placeholder {
+      color: var(--tekst-vaag);
+    }
+
+    &::-webkit-search-cancel-button {
+      display: none;
+    }
+  }
+}
+
+.alleenSchermlezer {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+// ── Segmentbalk ──────────────────────────────────────────────────────────────
+
+.balk {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--lijn-standaard);
+  border-radius: 10px;
+  background: transparent;
+}
+
+.vol {
+  display: flex;
+
+  .optie {
+    flex: 1 1 0;
+  }
+}
+
+.optie {
+  @include stijl.kale-tekstknop;
+  height: 26px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.actief,
+.actief:hover:not(:disabled) {
+  background: var(--achtergrond-vlak);
+  color: var(--tekst-hoofd);
+}
+
+.teller {
+  @include stijl.label;
+  padding: 0 6px;
+  border-radius: var(--vorm-pill);
+  background: var(--accent-zacht);
+  color: var(--accent-standaard);
+}

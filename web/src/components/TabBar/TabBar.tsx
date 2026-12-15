@@ -1,7 +1,7 @@
 import { Droplet, PanelLeftClose, PanelLeftOpen, Plus, SquareTerminal, X } from 'lucide-react';
 import { DragEvent, MouseEvent, useEffect, useRef, useState } from 'react';
 import { native } from '../../native';
-import { Chip, Icoonknop } from '../../vertex';
+import { Chip, Icoonknop } from '../ui/knoppen';
 import {
   activateTab,
   closeTab,

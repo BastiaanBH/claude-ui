@@ -55,7 +55,7 @@ export abstract class ExternalSession {
    * Draait de CLI met de prompt op stdin en geeft elke regel stdout aan onLine. authPattern: komt dit op stdout of stderr
    * voorbij, dan wordt het proces gestopt (een CLI die niet ingelogd is, kan zelf een inlogflow starten).
    */
-  protected exec(command: string, args: string[], options: { cwd: string; prompt: string; authPattern: RegExp; env?: NodeJS.ProcessEnv; onLine?: (line: string) => void }) {
+  protected exec(command: string, args: string[], options: { cwd: string; prompt: string; authPattern: RegExp; env?: NodeJS.ProcessEnv; onLine?: (line: string) => void; onStderr?: (text: string) => void }) {
     return new Promise<{ code: number | null; stdout: string; stderr: string; auth: boolean; missing: boolean }>((resolve) => {
       let stdout = '';
       let stderr = '';
@@ -81,6 +81,7 @@ export abstract class ExternalSession {
         const text = data.toString();
         stderr = (stderr + text).slice(-8000);
         watch(text);
+        options.onStderr?.(text);
       });
       child.on('error', (error: NodeJS.ErrnoException) => {
         missing = error.code === 'ENOENT';

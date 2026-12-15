@@ -4,7 +4,7 @@ import type { TaskInfo } from '../../../../shared/protocol';
 import { closeTaskOutput, openSubagent, send, useStore } from '../../store';
 import Dialog from '../ui/Dialog';
 import Pill, { PillTone } from '../ui/Pill';
-import { Chip, Icoonknop } from '../../vertex';
+import { Chip, Icoonknop } from '../ui/knoppen';
 import styles from './TasksPanel.module.scss';
 
 const KEEP_FINISHED_MS = 8000;

@@ -1,7 +1,7 @@
 import { Quote } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { quoteInComposer } from '../../store';
-import { Knop } from '../../vertex';
+import { Knop } from '../ui/knoppen';
 import styles from './ChatView.module.scss';
 
 type Selected = { text: string; left: number; top: number };

@@ -2,7 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
 import type { MemoryFile, ScopeSettings } from '../../../../shared/protocol';
 import { closeConfig, send, useApp } from '../../store';
-import { Icoonknop, Knop, Segmentbalk } from '../../vertex';
+import { Icoonknop, Knop, Segmentbalk } from '../ui/knoppen';
 import Dialog from '../ui/Dialog';
 import styles from './ConfigPanel.module.scss';
 

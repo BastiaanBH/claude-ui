@@ -1,15 +1,15 @@
 @use '../../code' as code;
 @use '../../stijl';
 
+// Ingeklapt alleen een regel; uitgeklapt een plat vlak zoals het invoerveld (dunne lijn, geen schaduw).
 .card {
   min-width: 0;
   border: 1px solid transparent;
-  border-radius: var(--vorm-md);
+  border-radius: 14px;
 
   &[open] {
-    border-color: var(--hoogte-1-rand);
-    background: var(--app-vlak);
-    box-shadow: var(--schaduw-hoogte-1);
+    border-color: var(--lijn-standaard);
+    background: var(--app-invoer);
   }
 
   &[open] .chevron {
@@ -17,7 +17,7 @@
   }
 
   &[open] > .header {
-    border-radius: var(--vorm-md) var(--vorm-md) 0 0;
+    border-radius: 13px 13px 0 0;
   }
 }
 
@@ -27,9 +27,10 @@
   align-items: center;
   gap: var(--ruimte-2);
   min-width: 0;
-  min-height: 34px;
+  min-height: 32px;
   padding: var(--ruimte-1) var(--ruimte-3);
-  border-radius: var(--vorm-md);
+  border-radius: 13px;
+  color: var(--tekst-gedempt);
   cursor: pointer;
   list-style: none;
   user-select: none;
@@ -57,13 +58,68 @@
 .icon {
   display: flex;
   flex: 0 0 auto;
-  color: var(--accent-standaard);
+  color: var(--tekst-vaag);
 }
 
 .name {
   flex: 0 0 auto;
   font-weight: 600;
   color: var(--tekst-hoofd);
+}
+
+// Samengevoegde toolaanroepen (issue #32): één kale regel die de losse kaarten uitklapt.
+.group {
+  min-width: 0;
+
+  &[open] > .groupHeader .chevron {
+    transform: rotate(90deg);
+  }
+}
+
+.groupHeader {
+  @include stijl.klein;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ruimte-2);
+  max-width: 100%;
+  min-height: 28px;
+  padding: 0 var(--ruimte-2) 0 var(--ruimte-3);
+  border-radius: var(--vorm-sm);
+  color: var(--tekst-gedempt);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &:hover {
+    background: var(--achtergrond-vlak);
+    color: var(--tekst-hoofd);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent-standaard);
+    outline-offset: 1px;
+  }
+}
+
+.groupSummary {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.groupBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ruimte-1);
+  margin-top: var(--ruimte-1);
+  padding-left: var(--ruimte-3);
+  border-left: 1px solid var(--lijn-standaard);
+  margin-left: var(--ruimte-4);
 }
 
 .summary {
@@ -81,8 +137,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--ruimte-2);
-  padding: var(--ruimte-3);
-  border-top: 1px solid var(--lijn-standaard);
+  padding: var(--ruimte-2) var(--ruimte-3) var(--ruimte-3);
 }
 
 .code {
@@ -186,8 +241,8 @@
   flex-direction: column;
   gap: 2px;
   padding: var(--ruimte-2) var(--ruimte-3);
+  border: 1px solid var(--lijn-standaard);
   border-radius: var(--vorm-md);
-  background: var(--accent-zacht);
   color: var(--tekst-hoofd);
 }
 

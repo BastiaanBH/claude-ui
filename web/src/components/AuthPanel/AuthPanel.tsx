@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { LogIn, LogOut, UserRound } from 'lucide-react';
 import { cancelLogin, closeAuth, send, startLogin, useApp, useStore } from '../../store';
-import { Knop, Schakelaar, Segmentbalk } from '../../vertex';
+import { Knop, Schakelaar, Segmentbalk } from '../ui/knoppen';
 import { Row } from '../SettingsPage/SettingsPage';
 import settings from '../SettingsPage/SettingsPage.module.scss';
 import Dialog from '../ui/Dialog';

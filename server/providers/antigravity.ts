@@ -5,6 +5,7 @@ import { ExternalSession, LIMIT_PATTERN, promptWithAttachments, type ExternalRes
 
 // Zonder inlog stopt `agy -p` met "authentication required" in plaats van een browser te openen.
 const AUTH = /authentication required|not (logged|signed) in|agy login/i;
+const DENIED = /permission|approval|approve|denied|not allowed|rejected|toestemming/i;
 
 type Payload = {
   conversation_id?: string;
@@ -115,6 +116,12 @@ export class AntigravitySession extends ExternalSession {
         cwd: run.cwd,
         prompt: '',
         authPattern: AUTH,
+        // Headless kan agy niet om toestemming vragen: een geweigerde actie staat alleen op stderr en de beurt gaat stil door.
+        onStderr: (text) => {
+          for (const line of text.split('\n').filter((l) => DENIED.test(l))) {
+            this.send({ type: 'notice', message: `Antigravity mocht dit niet: ${line.trim()}. Buiten de projectmap of bij gevoelige paden vraagt agy toestemming, en die kan de app niet geven. Kies "Alles toestaan" of doe deze stap zelf in een terminal.` });
+          }
+        },
         onLine: (line) => {
           try {
             handle(JSON.parse(line) as Record<string, unknown>);

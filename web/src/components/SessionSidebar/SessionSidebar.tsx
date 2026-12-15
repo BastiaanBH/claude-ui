@@ -1,7 +1,7 @@
 import { FolderGit2, MessageSquare, Plus, Search, Settings2 } from 'lucide-react';
 import { useState } from 'react';
 import { newSessionTab, openSession, setManageOpen, setPicker, useStore } from '../../store';
-import { Icoonknop, Segmentbalk, Zoekveld } from '../../vertex';
+import { Icoonknop, Segmentbalk, Zoekveld } from '../ui/knoppen';
 import styles from './SessionSidebar.module.scss';
 
 const formatDate = (ms: number) => {

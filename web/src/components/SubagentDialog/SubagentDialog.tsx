@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { closeSubagent, refreshSubagent, useStore } from '../../store';
 import { renderItem } from '../ChatView/ChatView';
 import Dialog from '../ui/Dialog';
-import { Chip } from '../../vertex';
+import { Chip } from '../ui/knoppen';
 import styles from './SubagentDialog.module.scss';
 
 const SubagentDialog = () => {

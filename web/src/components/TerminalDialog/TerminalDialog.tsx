@@ -22,7 +22,7 @@ import {
   useApp,
 } from '../../store';
 import { matchesShortcut } from '../../shortcuts';
-import { Icoonknop } from '../../vertex';
+import { Icoonknop } from '../ui/knoppen';
 import styles from './TerminalDialog.module.scss';
 
 // xterm kent geen CSS-variabelen: de kleuren komen uit de Vertex-tokens en worden bij wisselen van licht/donker opnieuw gezet.
