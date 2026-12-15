@@ -148,9 +148,16 @@ type GroupedEntry = ChatItem | { kind: 'tool_group'; id: string; tools: ToolItem
 const canCollapseTool = (item: ChatItem, pendingIds: Set<string>): item is ToolItem =>
   item.kind === 'tool' && item.done && !item.isError && item.name !== 'AskUserQuestion' && !pendingIds.has(item.id);
 
-const groupItems = (items: ChatItem[], collapse: boolean, pendingIds: Set<string>): GroupedEntry[] => {
-  if (!collapse) {
-    return items;
+const groupItems = (items: ChatItem[], running: boolean, pendingIds: Set<string>): GroupedEntry[] => {
+  let collapseBefore = items.length;
+  if (running) {
+    collapseBefore = -1;
+    for (let i = items.length - 1; i >= 0; i -= 1) {
+      if (items[i].kind === 'user') {
+        collapseBefore = i;
+        break;
+      }
+    }
   }
   const result: GroupedEntry[] = [];
   let buffer: ToolItem[] = [];
@@ -162,8 +169,9 @@ const groupItems = (items: ChatItem[], collapse: boolean, pendingIds: Set<string
     }
     buffer = [];
   };
-  for (const item of items) {
-    if (canCollapseTool(item, pendingIds)) {
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i];
+    if (i < collapseBefore && canCollapseTool(item, pendingIds)) {
       buffer.push(item);
     } else {
       flush();
@@ -219,7 +227,7 @@ const ChatView = ({ tabId, active }: { tabId: number; active: boolean }) => {
   const stick = useRef(true);
   const last = items[items.length - 1];
   const entries = useMemo(
-    () => groupItems(items, !running, new Set(permissions.map((p) => p.id))),
+    () => groupItems(items, running, new Set(permissions.map((p) => p.id))),
     [items, running, permissions],
   );
 
@@ -227,6 +235,7 @@ const ChatView = ({ tabId, active }: { tabId: number; active: boolean }) => {
     const el = scrollRef.current;
     if (el && (stick.current || last?.kind === 'user' || hasQuestion)) {
       el.scrollTop = el.scrollHeight;
+      stick.current = true;
     }
   }, [items, running, last, queue.length, hasQuestion]);
 

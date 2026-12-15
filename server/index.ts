@@ -363,7 +363,7 @@ const handleConnection = async (ws: WebSocket) => {
         send({ type: 'settings', ...settings });
         return;
       case 'save_ui':
-        await saveUi({ opacity: event.opacity, sidebarOpen: event.sidebarOpen, dockWidth: event.dockWidth, dockSide: event.dockSide, thema: event.thema, meldingen: event.meldingen, accent: event.accent, speechLanguage: event.speechLanguage, speechModel: event.speechModel, promptSuggestions: event.promptSuggestions, geluid: event.geluid, kerst: event.kerst, shortcuts: event.shortcuts });
+        await saveUi({ opacity: event.opacity, sidebarOpen: event.sidebarOpen, sidebarWidth: event.sidebarWidth, dockWidth: event.dockWidth, dockSide: event.dockSide, thema: event.thema, meldingen: event.meldingen, accent: event.accent, speechLanguage: event.speechLanguage, speechModel: event.speechModel, promptSuggestions: event.promptSuggestions, geluid: event.geluid, kerst: event.kerst, shortcuts: event.shortcuts });
         return;
       case 'question_response':
         session?.answerQuestion(event.id, event.answers, event.chat);

@@ -158,25 +158,27 @@
   margin: var(--ruimte-2) 0 var(--ruimte-2) var(--ruimte-2);
 
   .resizer {
-    right: -4px;
+    right: 0;
     left: auto;
+    border-radius: 0 var(--vorm-lg) var(--vorm-lg) 0;
   }
 }
 
 .resizer {
   position: absolute;
-  top: var(--ruimte-3);
-  bottom: var(--ruimte-3);
-  left: -4px;
+  top: 0;
+  bottom: 0;
+  left: 0;
   z-index: 1;
   width: 6px;
-  border-radius: var(--vorm-pill);
+  border-radius: var(--vorm-lg) 0 0 var(--vorm-lg);
   cursor: col-resize;
+  touch-action: none;
   transition: background-color 0.15s;
 
   &:hover,
   &:active {
-    background: var(--accent-standaard);
+    background: var(--accent-zacht);
   }
 }
 

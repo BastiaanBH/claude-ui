@@ -1,6 +1,6 @@
 import { ChevronRight, FilePen, FileText, Globe, ListTodo, MessageCircleQuestion, Search, SquareTerminal, Wrench } from 'lucide-react';
 import type { Question, ToolItem } from '../../../../shared/protocol';
-import { useContext } from 'react';
+import { useContext, useRef } from 'react';
 import { openSubagent, TabIdContext, useApp, useTabState } from '../../store';
 import Pill from '../ui/Pill';
 import { Chip } from '../../vertex';
@@ -170,6 +170,7 @@ const ToolCard = ({ tool }: { tool: ToolItem }) => {
   const contextTab = useContext(TabIdContext);
   const activeId = useApp((s) => s.activeId);
   const activity = useTabState(contextTab || activeId, (s) => s.subActivity[tool.id]);
+  const userToggled = useRef(false);
   const isFileChange = ['Edit', 'MultiEdit', 'Write'].includes(tool.name);
   const tone = !tool.done ? 'running' : tool.isError ? 'error' : 'done';
   const isQuestion = tool.name === 'AskUserQuestion';
@@ -179,6 +180,10 @@ const ToolCard = ({ tool }: { tool: ToolItem }) => {
       className={styles.card}
       open={isFileChange || undefined}
       onToggle={(event) => {
+        if (!userToggled.current) {
+          return;
+        }
+        userToggled.current = false;
         const el = event.currentTarget;
         if (el.open) {
           // Uitgeklapte inhoud in beeld brengen (alleen scrollen als dat nodig is).
@@ -186,7 +191,15 @@ const ToolCard = ({ tool }: { tool: ToolItem }) => {
         }
       }}
     >
-      <summary className={styles.header} title={tool.name}>
+      <summary
+        className={styles.header}
+        title={tool.name}
+        onClick={(event) => {
+          if (!event.defaultPrevented) {
+            userToggled.current = true;
+          }
+        }}
+      >
         <ChevronRight size={12} className={styles.chevron} />
         <span className={styles.icon}>{iconFor(tool.name)}</span>
         <span className={styles.name}>{displayName(tool.name)}</span>

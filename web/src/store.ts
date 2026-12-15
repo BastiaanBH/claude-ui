@@ -87,6 +87,7 @@ type AppState = {
   quote: string | null;
   /** Breedte (px) van de ingeklapte terminal. */
   dockWidth: number;
+  sidebarWidth: number;
   /** Kant van de ingeklapte terminal; de chat staat aan de andere kant. */
   dockSide: 'left' | 'right';
   terminalAvailable: boolean;
@@ -205,8 +206,8 @@ let saveUiTimer: ReturnType<typeof setTimeout> | undefined;
 const saveUi = () => {
   clearTimeout(saveUiTimer);
   saveUiTimer = setTimeout(() => {
-    const { opacity, sidebarOpen, dockWidth, dockSide, thema, meldingen, accent, speechLanguage, speechModel, promptSuggestions, geluid, kerst, shortcuts } = useApp.getState();
-    send({ type: 'save_ui', opacity, sidebarOpen, dockWidth, dockSide, thema, meldingen, accent, speechLanguage, speechModel, promptSuggestions, geluid, kerst, shortcuts });
+    const { opacity, sidebarOpen, sidebarWidth, dockWidth, dockSide, thema, meldingen, accent, speechLanguage, speechModel, promptSuggestions, geluid, kerst, shortcuts } = useApp.getState();
+    send({ type: 'save_ui', opacity, sidebarOpen, sidebarWidth, dockWidth, dockSide, thema, meldingen, accent, speechLanguage, speechModel, promptSuggestions, geluid, kerst, shortcuts });
   }, 300);
 };
 
@@ -216,6 +217,24 @@ const clampDock = (width: number) => Math.round(Math.min(Math.max(width, 280), w
 /** Tijdens slepen: alleen de CSS-variabele, zonder React-render, zodat het soepel blijft. */
 export const previewDockWidth = (width: number) =>
   document.documentElement.style.setProperty('--dock-width', `${clampDock(width)}px`);
+
+const clampSidebar = (width: number) => Math.round(Math.min(Math.max(width, 200), 520));
+
+/** Tijdens slepen: alleen de CSS-variabele, zonder React-render. */
+export const previewSidebarWidth = (width: number) =>
+  document.documentElement.style.setProperty('--sidebar-width', `${clampSidebar(width)}px`);
+
+export const setSidebarWidth = (width: number, save = true) => {
+  if (!Number.isFinite(width)) {
+    return;
+  }
+  const sidebarWidth = clampSidebar(width);
+  useApp.setState({ sidebarWidth });
+  document.documentElement.style.setProperty('--sidebar-width', `${sidebarWidth}px`);
+  if (save) {
+    saveUi();
+  }
+};
 
 export const setDockWidth = (width: number, save = true) => {
   if (!Number.isFinite(width)) {
@@ -371,6 +390,7 @@ export const useApp = create<AppState>()(() => ({
   update: null,
   quote: null,
   dockWidth: 460,
+  sidebarWidth: 276,
   dockSide: 'right',
   terminalAvailable: false,
   terminals: [],
@@ -769,6 +789,7 @@ const applyEvent = (tab: Tab, event: ServerEvent) => {
         applyThema(event.ui.thema);
         applyKerst(event.ui.kerst ?? true);
         setDockWidth(event.ui.dockWidth, false);
+        setSidebarWidth(event.ui.sidebarWidth ?? 276, false);
       }
       if (!restored) {
         restored = true;

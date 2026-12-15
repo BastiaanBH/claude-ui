@@ -1,7 +1,7 @@
 import { FolderGit2, MessageSquare, Plus, Search, Settings2 } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import type { SessionSummary } from '../../../../shared/protocol';
-import { newSessionTab, openSession, setManageOpen, setPicker, useStore } from '../../store';
+import { newSessionTab, openSession, previewSidebarWidth, setManageOpen, setPicker, setSidebarWidth, useStore } from '../../store';
 import { Icoonknop, Segmentbalk, Zoekveld } from '../../vertex';
 import styles from './SessionSidebar.module.scss';
 
@@ -40,6 +40,15 @@ const groupSessions = (items: SessionSummary[]) => {
     }
   }
   return groups;
+};
+
+/** Binnen een datumgroep per repo, de repo met de nieuwste chat eerst (de lijst is al op datum gesorteerd). */
+const byRepo = (items: SessionSummary[]) => {
+  const repos = new Map<string, SessionSummary[]>();
+  for (const item of items) {
+    repos.set(item.repo, [...(repos.get(item.repo) ?? []), item]);
+  }
+  return [...repos];
 };
 
 const SessionSidebar = () => {
@@ -109,27 +118,57 @@ const SessionSidebar = () => {
             <li className={styles.groupHeading} aria-hidden="true">
               {group.label}
             </li>
-            {group.items.map((session) => (
-              <li key={session.sessionId}>
-                <button
-                  type="button"
-                  className={session.sessionId === sessionId ? `${styles.item} ${styles.active}` : styles.item}
-                  onClick={() => openSession(session)}
-                  title={`${session.title}\n${session.repo}${session.branch ? ` · ${session.branch}` : ''} · ${new Date(session.lastModified).toLocaleString('nl-NL')}`}
-                >
-                  <MessageSquare size={14} className={styles.icon} />
-                  <span className={styles.title}>{session.title || 'Zonder titel'}</span>
-                  {showAll ? (
-                    <span className={styles.repo}>{session.repo}</span>
-                  ) : (
-                    <span className={styles.date}>{formatDate(session.lastModified)}</span>
-                  )}
-                </button>
-              </li>
+            {(showAll ? byRepo(group.items) : [['', group.items] as const]).map(([repo, items]) => (
+              <Fragment key={repo}>
+                {repo && (
+                  <li className={styles.repoHeading} aria-hidden="true">
+                    {repo}
+                  </li>
+                )}
+                {items.map((session) => (
+                  <li key={session.sessionId} className={repo ? styles.nested : undefined}>
+                    <button
+                      type="button"
+                      className={session.sessionId === sessionId ? `${styles.item} ${styles.active}` : styles.item}
+                      onClick={() => openSession(session)}
+                      title={`${session.title}\n${session.repo}${session.branch ? ` · ${session.branch}` : ''} · ${new Date(session.lastModified).toLocaleString('nl-NL')}`}
+                    >
+                      <MessageSquare size={14} className={styles.icon} />
+                      <span className={styles.title}>{session.title || 'Zonder titel'}</span>
+                      <span className={styles.date}>{formatDate(session.lastModified)}</span>
+                    </button>
+                  </li>
+                ))}
+              </Fragment>
             ))}
           </Fragment>
         ))}
       </ul>
+      <div
+        className={styles.resizer}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Breedte van de zijbalk"
+        onPointerDown={(event) => {
+          event.preventDefault();
+          const handle = event.currentTarget;
+          handle.setPointerCapture(event.pointerId);
+          const left = handle.parentElement!.getBoundingClientRect().left;
+          let frame = 0;
+          const move = (e: PointerEvent) => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => previewSidebarWidth(e.clientX - left));
+          };
+          const up = (e: PointerEvent) => {
+            cancelAnimationFrame(frame);
+            handle.removeEventListener('pointermove', move);
+            handle.removeEventListener('pointerup', up);
+            setSidebarWidth(e.clientX - left);
+          };
+          handle.addEventListener('pointermove', move);
+          handle.addEventListener('pointerup', up);
+        }}
+      />
     </nav>
   );
 };

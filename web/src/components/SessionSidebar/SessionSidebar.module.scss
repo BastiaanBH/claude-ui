@@ -2,10 +2,11 @@
 
 .sidebar {
   @include stijl.glas;
+  position: relative;
   display: flex;
   flex-direction: column;
-  flex: 0 0 276px;
-  width: 276px;
+  flex: 0 0 var(--sidebar-width, 276px);
+  width: var(--sidebar-width, 276px);
   min-height: 0;
   margin: var(--ruimte-2) 0 var(--ruimte-2) var(--ruimte-2);
   border-radius: var(--vorm-lg);
@@ -164,4 +165,36 @@
   @include stijl.klein;
   padding: var(--ruimte-3) var(--ruimte-2);
   color: var(--tekst-vaag);
+}
+
+.repoHeading {
+  @include stijl.label;
+  flex: 0 0 auto;
+  overflow: hidden;
+  padding: var(--ruimte-2) var(--ruimte-2) 2px var(--ruimte-3);
+  color: var(--tekst-gedempt);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nested {
+  padding-left: var(--ruimte-4);
+}
+
+// Sleepbalk aan de rechterrand: breder of smaller slepen, de breedte wordt onthouden.
+.resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+
+  &:hover,
+  &:active {
+    background: var(--accent-zacht);
+  }
 }
