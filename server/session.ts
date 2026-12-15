@@ -24,7 +24,9 @@ import type {
   TaskInfo,
   Usage,
 } from '../shared/protocol.js';
+import { AUTO_MODEL } from '../shared/protocol.js';
 import { compactBashOutput } from './bashOutput.js';
+import { providerOf } from './providers/catalog.js';
 import { assistantBlocks, toolResults, toolSummary } from './mapMessages.js';
 import { duplicateConnectors, saveContextMax, saveLimits, savedContextMax, savedLimits, savedUi } from './projects.js';
 
@@ -42,7 +44,7 @@ const toWindow = (w?: RateLimitWindow) =>
 const uploadsDir = path.join(process.env.XDG_CACHE_HOME ?? path.join(homedir(), '.cache'), 'claude-ui', 'uploads');
 
 // Bestanden die Claude niet direct kan lezen (xlsx, pdf, zip, …) komen op schijf; Claude krijgt het pad.
-const saveUpload = async (attachment: Attachment) => {
+export const saveUpload = async (attachment: Attachment) => {
   const dir = path.join(uploadsDir, `${Date.now()}`);
   await mkdir(dir, { recursive: true });
   const filePath = path.join(dir, path.basename(attachment.name));
@@ -174,7 +176,7 @@ export class ClaudeSession {
       options: {
         cwd,
         resume: resume ?? undefined,
-        model: settings.model ?? undefined,
+        model: settings.model && settings.model !== AUTO_MODEL && providerOf(settings.model) === 'claude' ? settings.model : undefined,
         effort: settings.effort ?? undefined,
         // CLAUDE_UI: je eigen hooks (bv. meldingen) kunnen hiermee overslaan; de app meldt zelf.
         // CLAUDE_CODE_ARTIFACT: de CLI zet de Artifact-tool in SDK-sessies standaard uit ("sdk_default_off");

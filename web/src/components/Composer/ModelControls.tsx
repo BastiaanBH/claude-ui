@@ -57,6 +57,7 @@ const ModelControls = () => {
   return (
     <>
       <Select
+        kaal
         title="Model"
         label={
           <>
@@ -70,6 +71,7 @@ const ModelControls = () => {
       />
       {efforts.length > 0 && (
         <Select
+          kaal
           title={`Effort (${effortUpKey} / ${effortDownKey})`}
           label={
             <>

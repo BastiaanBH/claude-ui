@@ -72,9 +72,19 @@ export type UiSettings = { opacity: number; sidebarOpen: boolean; dockWidth: num
 export type SavedTab = { cwd: string; sessionId: string | null };
 export type SavedTabs = { tabs: SavedTab[]; active: number };
 export type Settings = { model: string | null; effort: Effort | null; mode: Mode | null };
-export type ModelOption = { value: string; label: string; efforts: Effort[] };
+export type ProviderId = 'claude' | 'openai' | 'gemini' | 'antigravity';
+/** Model-waarde voor automatisch kiezen van model en effort per bericht. */
+export const AUTO_MODEL = 'auto';
+/** Modellen van andere providers dan Claude krijgen als waarde `<provider>:<id>`, bv. `openai:gpt-5.4-mini`. */
+export type ModelOption = { value: string; label: string; efforts: Effort[]; provider?: ProviderId };
 export type LimitWindow = { percentage: number; resetsAt: number };
-export type Limits = { fiveHour?: LimitWindow; sevenDay?: LimitWindow };
+/** `day`: dagquotum (Gemini), geteld door de app zelf. */
+export type Limits = { fiveHour?: LimitWindow; sevenDay?: LimitWindow; day?: LimitWindow };
+/** Antigravity deelt zijn quotum per modelgroep (Gemini; Claude en GPT), elk met een 5-uurs- en weekvenster. */
+export type LimitGroup = { name: string; family: 'gemini' | 'claude'; limits: Limits };
+export type ProviderLimits = Partial<Record<Exclude<ProviderId, 'claude'>, Limits>> & { antigravityGroups?: LimitGroup[] };
+/** installed: de CLI is er; enabled: de gebruiker laat de router hem gebruiken; available: beide, en niet tijdelijk uitgevallen. */
+export type ProviderStatus = { id: ProviderId; label: string; installed: boolean; enabled: boolean; available: boolean; reason?: string };
 
 export type MemoryFile = { label: string; path: string; exists: boolean; content: string };
 export type ScopeSettings = {
@@ -95,10 +105,12 @@ export type ContextBreakdown = { categories: TokenCount[]; memoryFiles: TokenCou
 export type ContextInfo = { percentage: number; totalTokens: number; maxTokens: number; breakdown?: ContextBreakdown };
 
 export type ServerEvent =
-  | { type: 'hello'; apiKeyPresent: boolean; recent: string[]; root: string; models: ModelOption[]; limits: Limits; tabs: SavedTabs; ui: UiSettings; terminal: boolean }
+  | { type: 'hello'; apiKeyPresent: boolean; recent: string[]; root: string; models: ModelOption[]; limits: Limits; providers: ProviderStatus[]; providerLimits: ProviderLimits; tabs: SavedTabs; ui: UiSettings; terminal: boolean }
   | ({ type: 'settings' } & Settings)
   | { type: 'root'; root: string; recent: string[] }
   | { type: 'limits'; limits: Limits }
+  | { type: 'providers'; providers: ProviderStatus[]; providerLimits: ProviderLimits }
+  | { type: 'models'; models: ModelOption[] }
   | { type: 'usage_report'; report: UsageReport }
   | ({ type: 'context' } & ContextInfo)
   | { type: 'dirs'; path: string; dirs: string[] }
@@ -167,6 +179,7 @@ export type ClientEvent =
   | { type: 'set_model'; model: string }
   | { type: 'set_effort'; effort: Effort }
   | { type: 'set_mode'; mode: Mode }
+  | { type: 'set_provider'; provider: ProviderId; enabled: boolean }
   | ({ type: 'save_tabs' } & SavedTabs)
   | ({ type: 'save_ui' } & UiSettings)
   /** answers null: de vraag overgeslagen. */

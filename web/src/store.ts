@@ -11,6 +11,8 @@ import type {
   Limits,
   ManageInfo,
   ModelOption,
+  ProviderLimits,
+  ProviderStatus,
   SavedTabs,
   ServerEvent,
   SessionSummary,
@@ -45,6 +47,8 @@ type AppState = {
   folder: Folder | null;
   models: ModelOption[];
   limits: Limits;
+  providers: ProviderStatus[];
+  providerLimits: ProviderLimits;
   tabIds: number[];
   activeId: number;
   manageOpen: boolean;
@@ -333,6 +337,8 @@ export const useApp = create<AppState>()(() => ({
   folder: null,
   models: [],
   limits: {},
+  providers: [],
+  providerLimits: {},
   tabIds: [],
   activeId: 0,
   manageOpen: false,
@@ -714,6 +720,8 @@ const applyEvent = (tab: Tab, event: ServerEvent) => {
         root: event.root,
         models: event.models,
         limits: event.limits,
+        providers: event.providers,
+        providerLimits: event.providerLimits,
         terminalAvailable: event.terminal,
       });
       if (!restored) {
@@ -739,6 +747,12 @@ const applyEvent = (tab: Tab, event: ServerEvent) => {
       return;
     case 'limits':
       useApp.setState({ limits: event.limits });
+      return;
+    case 'models':
+      useApp.setState({ models: event.models });
+      return;
+    case 'providers':
+      useApp.setState({ providers: event.providers, providerLimits: event.providerLimits });
       return;
     case 'usage_report':
       useApp.setState({ usageReport: event.report });

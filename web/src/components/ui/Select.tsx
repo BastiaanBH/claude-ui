@@ -12,10 +12,12 @@ type SelectProps = {
   onChange: (value: string) => void;
   title?: string;
   toon?: ComponentProps<typeof Chip>['toon'];
+  /** Als kale tekstknop in plaats van een Chip (onder het invoerveld). */
+  kaal?: boolean;
 };
 
 /** Keuzelijst met een Vertex-Chip als knop; het menu is opgebouwd uit Vertex-tokens. */
-const Select = ({ label, value, options, onChange, title, toon }: SelectProps) => {
+const Select = ({ label, value, options, onChange, title, toon, kaal }: SelectProps) => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -38,10 +40,17 @@ const Select = ({ label, value, options, onChange, title, toon }: SelectProps) =
 
   return (
     <div className={styles.select} ref={ref}>
-      <Chip toon={toon} titel={title} popupOpen={open} onClick={() => setOpen((o) => !o)}>
-        {label}
-        <ChevronDown size={12} />
-      </Chip>
+      {kaal ? (
+        <button type="button" className={styles.kaal} data-toon={toon} title={title} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {label}
+          <ChevronDown size={12} />
+        </button>
+      ) : (
+        <Chip toon={toon} titel={title} popupOpen={open} onClick={() => setOpen((o) => !o)}>
+          {label}
+          <ChevronDown size={12} />
+        </Chip>
+      )}
       {open && (
         <ul className={styles.menu} role="listbox">
           {options.map((option) => (

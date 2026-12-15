@@ -5,7 +5,7 @@ import { access, appendFile, mkdir, readdir, readFile, realpath, rename, stat, w
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
-import type { Effort, Limits, Mode, ModelOption, SavedTabs, SessionSummary, UiSettings } from '../shared/protocol.js';
+import type { Effort, Limits, Mode, ModelOption, ProviderId, SavedTabs, SessionSummary, UiSettings } from '../shared/protocol.js';
 
 const configDir = path.join(process.env.XDG_CONFIG_HOME ?? path.join(homedir(), '.config'), 'claude-ui');
 const recentFile = path.join(configDir, 'recent.json');
@@ -18,7 +18,7 @@ const defaultRoot = () => {
   return existsSync(github) ? github : homedir();
 };
 
-type Config = { root?: string; model?: string | null; effort?: Effort | null; mode?: Mode | null; tabs?: SavedTabs; limits?: Limits; contextMax?: number; duplicateConnectors?: string[]; ui?: UiSettings };
+type Config = { root?: string; model?: string | null; effort?: Effort | null; mode?: Mode | null; tabs?: SavedTabs; limits?: Limits; contextMax?: number; duplicateConnectors?: string[]; ui?: UiSettings; geminiUsage?: { date: string; count: number }; geminiDailyCap?: number; providers?: Partial<Record<ProviderId, boolean>>; antigravityModels?: { slug: string; label: string }[] };
 
 const readConfig = (): Config => {
   try {
@@ -59,6 +59,18 @@ export const saveSettings = ({ model, effort, mode }: { model: string | null; ef
 /** Laatst bekende abonnementslimieten; de SDK meldt ze pas bij de eerste beurt, zo zijn ze direct zichtbaar. */
 export const savedLimits = (): Limits => readConfig().limits ?? {};
 export const saveLimits = (limits: Limits) => writeConfig({ limits });
+
+/** Aantal Gemini-aanroepen van vandaag (de CLI meldt zijn quotum niet) en het dagmaximum; standaard 1000, de gratis Google-login. */
+export const savedGeminiUsage = () => ({ usage: readConfig().geminiUsage, cap: readConfig().geminiDailyCap ?? 1000 });
+export const saveGeminiUsage = (geminiUsage: { date: string; count: number }) => writeConfig({ geminiUsage });
+
+/** Providers die de gebruiker zelf heeft geactiveerd (door een model ervan te kiezen); alleen die gebruikt de router. */
+export const savedProviders = () => readConfig().providers ?? {};
+export const saveProviders = (providers: Partial<Record<ProviderId, boolean>>) => writeConfig({ providers });
+
+/** Modellen die `agy models` meldde; de lijst hangt van het account af en wordt opgehaald zodra de gebruiker Antigravity aanzet. */
+export const savedAntigravityModels = () => readConfig().antigravityModels ?? [];
+export const saveAntigravityModels = (antigravityModels: { slug: string; label: string }[]) => writeConfig({ antigravityModels });
 
 /** Grootte van het contextvenster zoals Claude Code die laatst meldde; om ctx-% van een hervatte sessie te schatten. */
 export const savedContextMax = () => readConfig().contextMax;

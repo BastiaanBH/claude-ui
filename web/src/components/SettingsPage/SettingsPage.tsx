@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { native } from '../../native';
 import { assignShortcut, comboFromEvent, formatCombo, shortcutCombo, ShortcutId, SHORTCUTS } from '../../shortcuts';
 import { MODELS, SpeechLanguage, SpeechModel } from '../../speech/dictation';
-import { closeSettings, setAccent, setGeluid, setKerst, setMeldingen, setOpacity, setPromptSuggestions, setSpeech, setThema, useApp } from '../../store';
+import { closeSettings, send, setAccent, setGeluid, setKerst, setMeldingen, setOpacity, setPromptSuggestions, setSpeech, setThema, useApp } from '../../store';
 import type { Thema } from '../../../../shared/protocol';
 import { Knop, Schakelaar, Segmentbalk } from '../../vertex';
 import Dialog from '../ui/Dialog';
@@ -122,6 +122,7 @@ const SettingsPage = () => {
   const promptSuggestions = useApp((s) => s.promptSuggestions);
   const geluid = useApp((s) => s.geluid);
   const kerst = useApp((s) => s.kerst);
+  const providers = useApp((s) => s.providers);
   const huidig = (accent ?? STANDAARD_ACCENT).toLowerCase();
   const eigen = !KLEUREN.some((kleur) => kleur.hex === huidig);
 
@@ -225,6 +226,23 @@ const SettingsPage = () => {
             onChange={(event) => setPromptSuggestions(event.target.checked)}
           />
         </Row>
+      </section>
+      <section className={styles.section}>
+        <h3 className={styles.heading}>AI-providers</h3>
+        {providers.map((provider) => (
+          <Row
+            key={provider.id}
+            label={provider.label}
+            hint={provider.reason ?? 'Auto mag deze provider kiezen (nooit een duur model). Zet je er maar één aan, dan werkt Auto alleen daarmee.'}
+          >
+            <Schakelaar
+              aria-label={provider.label}
+              aan={provider.enabled && provider.installed}
+              disabled={!provider.installed}
+              onChange={(event) => send({ type: 'set_provider', provider: provider.id, enabled: event.target.checked })}
+            />
+          </Row>
+        ))}
       </section>
       {native && (
         <section className={styles.section}>

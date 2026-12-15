@@ -77,9 +77,7 @@
 .usage {
   display: inline-flex;
   align-items: center;
-  gap: var(--ruimte-4);
-  height: 24px;
-  padding: 0 var(--ruimte-2);
+  padding: 0;
   border: 0;
   border-radius: var(--vorm-sm);
   background: transparent;
@@ -90,4 +88,61 @@
   &:hover {
     background: var(--achtergrond-vlak);
   }
+}
+
+.quota {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ruimte-2);
+  min-width: 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ruimte-3);
+  height: 22px;
+  padding: 0 var(--ruimte-2);
+  border-radius: var(--vorm-sm);
+  background: var(--achtergrond-vlak);
+}
+
+.chipName {
+  color: var(--tekst-hoofd);
+  font-weight: 600;
+}
+
+.meter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ruimte-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  position: relative;
+  width: 28px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--lijn-standaard);
+}
+
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+}
+
+.fill_ok {
+  background: var(--status-positief);
+}
+
+.fill_warn {
+  background: var(--status-waarschuwing);
+}
+
+.fill_bad,
+.fill_critical {
+  background: var(--status-negatief);
 }

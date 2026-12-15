@@ -2,34 +2,39 @@
 
 .wrapper {
   flex: 0 0 auto;
-  padding: 0 var(--ruimte-6) var(--ruimte-4);
+  padding: 0 var(--ruimte-6) var(--ruimte-2);
 }
 
 .box {
   position: relative;
-  max-width: 1200px;
+  // Zelfde breedte als de tekst van het gesprek (ChatView .inner: 1200px min de zijmarges).
+  max-width: calc(1200px - 2 * var(--ruimte-6));
   margin: 0 auto;
   background: var(--app-invoer);
-  border: 1px solid var(--hoogte-2-rand);
-  border-radius: var(--vorm-xl);
-  box-shadow: var(--schaduw-hoogte-2);
-  transition: border-color 0.15s, box-shadow 0.15s;
+  border: 1px solid var(--lijn-standaard);
+  border-radius: 14px;
+  transition: border-color 0.15s;
 
   &:focus-within {
-    border-color: var(--accent-standaard);
-    box-shadow: 0 0 0 4px var(--accent-zacht), var(--schaduw-hoogte-2);
+    border-color: var(--tekst-vaag);
   }
 
   textarea {
     @include stijl.body;
+    position: relative;
     display: block;
     width: 100%;
-    min-height: 44px;
-    padding: var(--ruimte-3) var(--ruimte-5) var(--ruimte-1);
+    min-height: 24px;
+    padding: 0;
     border: 0;
+    // De tekst zelf staat in de spiegel eronder; hier alleen cursor en selectie.
+    color: transparent;
+    caret-color: var(--tekst-hoofd);
+    scrollbar-width: none;
+    overflow-wrap: break-word;
+    white-space: pre-wrap;
     outline: none;
     background: transparent;
-    color: var(--tekst-hoofd);
     resize: none;
 
     &::placeholder {
@@ -82,11 +87,115 @@
   }
 }
 
+.editor {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.spiegel {
+  @include stijl.body;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--tekst-hoofd);
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  pointer-events: none;
+}
+
+.mdCode {
+  border-radius: 4px;
+  background: var(--achtergrond-vlak);
+  color: var(--accent-standaard);
+}
+
+.mdTeken {
+  color: var(--tekst-vaag);
+}
+
+.mdBlok {
+  border-radius: 4px;
+  background: var(--achtergrond-vlak);
+  color: var(--accent-standaard);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.invoerRij {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--ruimte-2);
+  padding: 10px 10px 10px var(--ruimte-4);
+}
+
+.verstuurKnop,
+.stopKnop {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: -2px 0;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.verstuurKnop {
+  background: var(--accent-standaard);
+  color: var(--tekst-op-accent);
+
+  &:disabled {
+    background: var(--achtergrond-vlak);
+    color: var(--tekst-vaag);
+    cursor: default;
+  }
+}
+
+.stopKnop {
+  background: var(--achtergrond-vlak);
+  color: var(--status-negatief);
+
+  &:hover {
+    background: var(--status-negatief);
+    color: var(--tekst-op-accent);
+  }
+}
+
+// Onder het invoerveld, zonder achtergrond: alleen icoontjes en tekst, zoals in claude.ai.
 .actions {
   display: flex;
   align-items: center;
-  gap: var(--ruimte-2);
-  padding: var(--ruimte-1) var(--ruimte-3) var(--ruimte-3);
+  gap: var(--ruimte-1);
+  // Zelfde breedte als de tekst van het gesprek (ChatView .inner: 1200px min de zijmarges).
+  max-width: calc(1200px - 2 * var(--ruimte-6));
+  margin: var(--ruimte-1) auto 0;
+  padding: 0 var(--ruimte-1);
+}
+
+.kaleKnop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--vorm-sm);
+  background: transparent;
+  color: var(--tekst-gedempt);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--achtergrond-vlak);
+    color: var(--tekst-hoofd);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
 }
 
 .spacer {
@@ -161,7 +270,8 @@
   border-color: var(--status-waarschuwing);
   box-shadow: 0 0 0 4px var(--status-waarschuwing-zacht), var(--schaduw-hoogte-2);
 
-  textarea {
+  textarea,
+  .spiegel {
     font-family: var(--font-mono);
     font-size: 14px;
   }
@@ -194,7 +304,7 @@
 
 .recording {
   animation: pulse 1.2s ease-in-out infinite;
-  background: var(--status-negatief);
+  color: var(--status-negatief);
 }
 
 .dictationStatus {

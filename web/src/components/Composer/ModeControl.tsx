@@ -39,6 +39,7 @@ const ModeControl = () => {
 
   return (
     <Select
+      kaal
       title={`Permissiemodus (${cycleKey} om te wisselen)`}
       toon={current.tone}
       label={

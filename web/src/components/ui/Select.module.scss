@@ -60,3 +60,40 @@
   color: var(--tekst-vaag);
   white-space: nowrap;
 }
+
+.kaal {
+  @include stijl.klein;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 var(--ruimte-2);
+  border: 0;
+  border-radius: var(--vorm-sm);
+  background: transparent;
+  color: var(--tekst-gedempt);
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: var(--achtergrond-vlak);
+    color: var(--tekst-hoofd);
+  }
+
+  &[data-toon='accent'] {
+    color: var(--accent-standaard);
+  }
+
+  &[data-toon='positief'] {
+    color: var(--status-positief);
+  }
+
+  &[data-toon='waarschuwing'] {
+    color: var(--status-waarschuwing);
+  }
+
+  &[data-toon='negatief'] {
+    color: var(--status-negatief);
+  }
+}

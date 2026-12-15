@@ -7,7 +7,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
-import type { ClientEvent, ServerEvent, Settings } from '../shared/protocol.js';
+import { AUTO_MODEL, type ClientEvent, type ModelOption, type ServerEvent, type Settings } from '../shared/protocol.js';
 import { changeRule, readConfig, saveMemory } from './config.js';
 import { historyItems, lastContextTokens } from './mapMessages.js';
 import {
@@ -30,7 +30,12 @@ import {
   savedSettings,
   setRoot,
 } from './projects.js';
-import { ClaudeSession, lastLimits, setLastLimits } from './session.js';
+import { Conversation } from './conversation.js';
+import { pickerModels } from './providers/catalog.js';
+import { providerLimits } from './providers/limits.js';
+import { discoverAntigravityModels } from './providers/antigravity.js';
+import { blockProvider, providerStatuses, setProviderEnabled, unblockProvider } from './providers/status.js';
+import { lastLimits, setLastLimits } from './session.js';
 import { fetchUsage, limitsFromReport } from './usage.js';
 import { authLogout, authStatus, cancelLogin, runShell, sendLoginCode, startLogin, terminalAvailable, Terminals } from './terminal.js';
 
@@ -47,6 +52,29 @@ const refreshUsage = async () => {
     }
   }
   return report;
+};
+
+const refreshProviders = async () => {
+  const event: ServerEvent = { type: 'providers', providers: await providerStatuses(), providerLimits: await providerLimits() };
+  for (const send of connections) {
+    send(event);
+  }
+};
+
+const refreshModels = async () => {
+  const event: ServerEvent = { type: 'models', models: await allModels() };
+  for (const send of connections) {
+    send(event);
+  }
+};
+
+const allModels = async (): Promise<ModelOption[]> => {
+  const installed = new Set((await providerStatuses()).filter((s) => s.installed).map((s) => s.id));
+  return [
+    { value: AUTO_MODEL, label: 'Auto (kiest model en effort)', efforts: [] },
+    ...(await availableModels()),
+    ...(await pickerModels()).filter((m) => m.provider && installed.has(m.provider)),
+  ];
 };
 
 // Nooit via een API-key afrekenen: de SDK valt dan terug op het abonnement van `claude login`.
@@ -74,6 +102,8 @@ delete process.env.CLAUDE_UI_PARENT;
 void refreshUsage();
 void detectDuplicateConnectors().catch(() => undefined);
 setInterval(() => void refreshUsage(), 5 * 60 * 1000);
+// Limieten van Codex staan in zijn eigen logbestanden en Gemini wordt zelf geteld: goedkoop om vaak te lezen.
+setInterval(() => void refreshProviders(), 60 * 1000);
 
 const DEV = process.env.CLAUDE_UI_DEV === '1';
 const VITE_PORT = Number(process.env.VITE_PORT ?? 5173);
@@ -97,7 +127,7 @@ app.get('/health', async () => ({ ok: true }));
 const handleConnection = async (ws: WebSocket) => {
   let cwd: string | null = null;
   let resumeId: string | null = null;
-  let session: ClaudeSession | null = null;
+  let session: Conversation | null = null;
   const settings: Settings = savedSettings();
 
   const send = (event: ServerEvent) => {
@@ -128,7 +158,7 @@ const handleConnection = async (ws: WebSocket) => {
       return null;
     }
     if (!session) {
-      const current: ClaudeSession = new ClaudeSession(cwd, resumeId, settings, send, () => {
+      const current: Conversation = new Conversation(cwd, resumeId, settings, send, () => {
         resumeId = current.sessionId;
         void sendSessions();
       });
@@ -231,7 +261,7 @@ const handleConnection = async (ws: WebSocket) => {
         return;
       case 'mcp_toggle':
         await ensureSession()?.toggleMcp(event.name, event.enabled);
-        send({ type: 'manage', ...(await (session as ClaudeSession).manage()) });
+        send({ type: 'manage', ...(await (session as Conversation).manage()) });
         return;
       case 'mcp_reconnect':
         // Na een login worden alle wachtende servers tegelijk opnieuw verbonden; een mislukte poging
@@ -243,7 +273,7 @@ const handleConnection = async (ws: WebSocket) => {
               throw error;
             }
           });
-        send({ type: 'manage', ...(await (session as ClaudeSession).manage()) });
+        send({ type: 'manage', ...(await (session as Conversation).manage()) });
         return;
       case 'subagent': {
         // Zoek de subagent die door deze Agent-tool is gestart en stuur zijn gesprek.
@@ -308,6 +338,21 @@ const handleConnection = async (ws: WebSocket) => {
         await session?.setEffort(event.effort);
         await saveSettings(settings);
         send({ type: 'settings', ...settings });
+        return;
+      case 'set_provider':
+        await setProviderEnabled(event.provider, event.enabled);
+        if (event.provider === 'antigravity' && event.enabled) {
+          // De modellen hangen van het account af en staan pas na inloggen te lezen: nu ophalen.
+          const found = await discoverAntigravityModels();
+          if (found.ok) {
+            unblockProvider('antigravity');
+          } else {
+            blockProvider('antigravity', found.message);
+            send({ type: 'notice', message: `Antigravity: ${found.message}` });
+          }
+        }
+        await refreshProviders();
+        await refreshModels();
         return;
       case 'set_mode':
         settings.mode = event.mode;
@@ -385,8 +430,10 @@ const handleConnection = async (ws: WebSocket) => {
     apiKeyPresent,
     recent: await readRecent(),
     root: getRoot(),
-    models: await availableModels(),
+    models: await allModels(),
     limits: lastLimits,
+    providers: await providerStatuses(),
+    providerLimits: await providerLimits(),
     tabs: savedTabs(),
     ui: savedUi(),
     terminal: terminalAvailable,

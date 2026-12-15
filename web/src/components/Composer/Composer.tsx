@@ -1,6 +1,6 @@
 import { localCommands, runLocalCommand } from '../../localCommands';
-import { ArrowUp, Clock, Loader2, Mic, Paperclip, Quote, Square, X } from 'lucide-react';
-import { ClipboardEvent, DragEvent, FormEvent, KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUp, Clock, Loader2, Mic, Paperclip, Plus, Quote, Square, X } from 'lucide-react';
+import { ChangeEvent, ClipboardEvent, DragEvent, ReactNode, FormEvent, KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Attachment } from '../../../../shared/protocol';
 import { native, NativeFile } from '../../native';
 import {
@@ -22,7 +22,7 @@ import {
   useApp,
   useStore,
 } from '../../store';
-import { Chip, Icoonknop, Knop } from '../../vertex';
+import { Chip, Knop } from '../../vertex';
 import { jumpToQuote } from '../../quoteJump';
 import { loadModel, Recording, startRecording, transcribe } from '../../speech/dictation';
 import ImagePreview from '../ui/ImagePreview';
@@ -86,6 +86,47 @@ const pathsFromUriList = (text: string) =>
 const formatSize = (bytes: number) =>
   bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} kB`;
 
+/** Ligt de positie binnen een ```codeblok (oneven aantal fences ervoor)? */
+const inCodeBlock = (text: string, position: number) => ((text.slice(0, position).match(/```/g) ?? []).length % 2) === 1;
+
+/**
+ * Opmaak voor de spiegel achter het invoerveld. Alleen kleur en achtergrond, geen ander lettertype of andere maat: de tekens
+ * moeten precies onder die van het invoerveld blijven staan.
+ */
+const opmaak = (text: string): ReactNode[] => {
+  const parts: ReactNode[] = [];
+  let key = 0;
+  const inline = (chunk: string) => {
+    let last = 0;
+    for (const match of chunk.matchAll(/`[^`\n]+`/g)) {
+      parts.push(chunk.slice(last, match.index));
+      parts.push(
+        <span key={key++} className={styles.mdCode}>
+          <span className={styles.mdTeken}>`</span>
+          {match[0].slice(1, -1)}
+          <span className={styles.mdTeken}>`</span>
+        </span>,
+      );
+      last = (match.index ?? 0) + match[0].length;
+    }
+    parts.push(chunk.slice(last));
+  };
+  let last = 0;
+  for (const match of text.matchAll(/```[\s\S]*?(```|$)/g)) {
+    inline(text.slice(last, match.index));
+    parts.push(
+      <span key={key++} className={styles.mdBlok}>
+        {match[0]}
+      </span>,
+    );
+    last = (match.index ?? 0) + match[0].length;
+  }
+  inline(text.slice(last));
+  // Een lege laatste regel krijgt anders geen hoogte.
+  parts.push('\u200b');
+  return parts;
+};
+
 const Composer = () => {
   const cwd = useStore((s) => s.cwd);
   const running = useStore((s) => s.running);
@@ -98,6 +139,7 @@ const Composer = () => {
   const [dragging, setDragging] = useState(false);
   const [previewing, setPreviewing] = useState<PendingAttachment | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const spiegelRef = useRef<HTMLDivElement>(null);
   const lastEscape = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const queue = useStore((s) => s.queue);
@@ -410,8 +452,29 @@ const Composer = () => {
       return;
     }
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+      // In een codeblok is Enter een nieuwe regel; versturen kan weer na de afsluitende ```.
+      if (inCodeBlock(text, event.currentTarget.selectionStart)) {
+        return;
+      }
       submit(event);
     }
+  };
+
+  const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
+    const el = event.target;
+    const caret = el.selectionStart;
+    let value = el.value;
+    // Drie backticks getypt (niet geplakt, geen vierde): direct een codeblok openen met de cursor erin.
+    if (value.length === text.length + 1 && value.slice(caret - 3, caret) === '```' && value[caret - 4] !== '`' && !inCodeBlock(value, caret - 3)) {
+      const before = value.slice(0, caret - 3);
+      const prefix = before && !before.endsWith('\n') ? '\n' : '';
+      value = `${before}${prefix}\`\`\`\n\n\`\`\`${value.slice(caret)}`;
+      const position = before.length + prefix.length + 4;
+      requestAnimationFrame(() => el.setSelectionRange(position, position));
+    }
+    setText(value);
+    setSuggestIndex(0);
+    setSuggestDismissed(false);
   };
 
   const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -550,73 +613,74 @@ const Composer = () => {
             ))}
           </ul>
         )}
-        <textarea
-          ref={textareaRef}
-          rows={1}
-          aria-label="Bericht aan Claude"
-          placeholder={!cwd ? 'Kies eerst een project' : promptSuggestion ? `${promptSuggestion}  ⇥ Tab` : 'Bericht aan Claude…  (Enter versturen, Shift+Enter nieuwe regel, Ctrl+V plakken, ! voor een shell-commando)'}
-          value={text}
-          disabled={!cwd || blocked}
-          onChange={(event) => {
-            setText(event.target.value);
-            setSuggestIndex(0);
-            setSuggestDismissed(false);
-          }}
-          onKeyDown={handleKeyDown}
-          onPaste={handlePaste}
-        />
-        <div className={styles.actions}>
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            hidden
-            onChange={(event) => {
-              void addFiles(Array.from(event.target.files ?? []));
-              event.target.value = '';
+        <div className={styles.invoerRij}>
+          <div className={styles.editor}>
+          {/* Zelfde tekst achter het (doorzichtige) invoerveld, met `code` en ```codeblokken``` opgemaakt. */}
+          <div ref={spiegelRef} className={styles.spiegel} aria-hidden>
+            {opmaak(text)}
+          </div>
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            aria-label="Bericht aan Claude"
+            title="Enter versturen, Shift+Enter nieuwe regel, Ctrl+V plakken, ! voor een shell-commando"
+            placeholder={!cwd ? 'Kies eerst een project' : promptSuggestion ? `${promptSuggestion}  ⇥ Tab` : 'Bericht…'}
+            value={text}
+            disabled={!cwd || blocked}
+            onChange={handleChange}
+            onScroll={(event) => {
+              if (spiegelRef.current) {
+                spiegelRef.current.scrollTop = event.currentTarget.scrollTop;
+              }
             }}
+            onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
           />
-          <Icoonknop
-            maat={32}
-            stijl="getint"
-            aria-label="Bestand toevoegen"
-            title="Bestand toevoegen"
-            disabled={!cwd}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Paperclip size={16} />
-          </Icoonknop>
-          <Icoonknop
-            maat={32}
-            stijl={dictation === 'recording' ? 'primair' : 'getint'}
-            className={dictation === 'recording' ? styles.recording : undefined}
-            aria-label={dictation === 'recording' ? 'Stoppen met dicteren' : 'Dicteren'}
-            title={dictation === 'recording' ? 'Stoppen en omzetten naar tekst' : 'Dicteren (spraak naar tekst)'}
-            disabled={dictation === 'working'}
-            onClick={() => void toggleDictation()}
-          >
-            {dictation === 'working' ? <Loader2 size={16} className={styles.spin} /> : dictation === 'recording' ? <Square size={14} /> : <Mic size={16} />}
-          </Icoonknop>
-          <ModeControl />
-          <ModelControls />
-          <span className={styles.spacer} />
-          {dictationStatus && <span className={styles.dictationStatus}>{dictationStatus}</span>}
+          </div>
           {running && (
-            <Knop variant="destructief" maat="s" icoon={<Square size={14} />} onClick={() => stop()}>
-              Stoppen
-            </Knop>
+            <button type="button" className={styles.stopKnop} onClick={() => stop()} aria-label="Stoppen" title="Stoppen">
+              <Square size={12} />
+            </button>
           )}
-          <Icoonknop
-            maat={32}
-            stijl="primair"
+          <button
             type="submit"
+            className={styles.verstuurKnop}
             aria-label={running ? 'In wachtrij zetten' : 'Versturen'}
             title={running ? 'In wachtrij zetten' : 'Versturen'}
             disabled={!canSend}
           >
-            {running ? <Clock size={16} /> : <ArrowUp size={16} />}
-          </Icoonknop>
+            {running ? <Clock size={15} /> : <ArrowUp size={15} />}
+          </button>
         </div>
+      </div>
+      <div className={styles.actions}>
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          hidden
+          onChange={(event) => {
+            void addFiles(Array.from(event.target.files ?? []));
+            event.target.value = '';
+          }}
+        />
+        <button type="button" className={styles.kaleKnop} aria-label="Bestand toevoegen" title="Bestand toevoegen" disabled={!cwd} onClick={() => fileInputRef.current?.click()}>
+          <Plus size={16} />
+        </button>
+        <button
+          type="button"
+          className={[styles.kaleKnop, dictation === 'recording' && styles.recording].filter(Boolean).join(' ')}
+          aria-label={dictation === 'recording' ? 'Stoppen met dicteren' : 'Dicteren'}
+          title={dictation === 'recording' ? 'Stoppen en omzetten naar tekst' : 'Dicteren (spraak naar tekst)'}
+          disabled={dictation === 'working'}
+          onClick={() => void toggleDictation()}
+        >
+          {dictation === 'working' ? <Loader2 size={16} className={styles.spin} /> : dictation === 'recording' ? <Square size={14} /> : <Mic size={16} />}
+        </button>
+        {dictationStatus && <span className={styles.dictationStatus}>{dictationStatus}</span>}
+        <span className={styles.spacer} />
+        <ModeControl />
+        <ModelControls />
       </div>
       {previewing?.preview && (
         <ImagePreview src={previewing.preview} name={previewing.name} onClose={() => setPreviewing(null)} />
