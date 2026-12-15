@@ -95,6 +95,7 @@ type AppState = {
   activeTerminal: string | null;
   /** Terminalpaneel ingeklapt naast de chat of groot in beeld. */
   terminalMinimized: boolean;
+  terminalHidden: boolean;
 };
 
 export type TerminalInfo = {
@@ -129,6 +130,8 @@ type TabState = {
   forceNext: boolean;
   lastSent: Omit<QueuedMessage, 'id'> | null;
   tasks: TaskInfo[];
+  tasksPanelOpen: boolean;
+  selectedTaskId: string | null;
   subActivity: Record<string, SubActivity[]>;
   manage: ManageInfo | null;
   taskOutput: { taskId: string; output: string } | null;
@@ -172,6 +175,8 @@ const emptyTab = (): TabState => ({
   forceNext: false,
   lastSent: null,
   tasks: [],
+  tasksPanelOpen: false,
+  selectedTaskId: null,
   subActivity: {},
   manage: null,
   taskOutput: null,
@@ -371,6 +376,7 @@ export const useApp = create<AppState>()(() => ({
   terminals: [],
   activeTerminal: null,
   terminalMinimized: true,
+  terminalHidden: false,
 }));
 
 const tabs = new Map<number, Tab>();
@@ -427,10 +433,17 @@ const resetConversation: Partial<TabState> = {
   costUsd: null,
   usage: null,
   permissions: [],
+  questions: [],
   running: false,
+  voorbereiding: null,
   context: null,
   tasks: [],
+  tasksPanelOpen: false,
+  selectedTaskId: null,
+  taskOutput: null,
   subActivity: {},
+  subagentView: null,
+  subagentLive: {},
   promptSuggestion: null,
 };
 
@@ -440,29 +453,32 @@ export const enqueue = (text: string, attachments: Attachment[]) =>
 export const dequeue = (id: number) => setTab((s) => ({ queue: s.queue.filter((q) => q.id !== id) }));
 export const setLastSent = (lastSent: Omit<QueuedMessage, 'id'>) => setTab({ lastSent });
 /**
- * Zet het bericht vooraan; na de onderbreking gaat het als eerste.
- * Het bericht dat werd onderbroken komt er direct achter, zodat het alsnog antwoord krijgt.
+ * Verstuurt een bericht direct met voorrang; als Claude bezig is, wordt het onderbroken bericht vooraan de wachtrij gezet
+ * zodat het daarna alsnog antwoord krijgt.
  */
-export const prioritize = (id: number) => {
+export const sendNow = (text: string, attachments: Attachment[], removeQueueId?: number) => {
   const tab = activeTab();
   const s = tab.store.getState();
-  const item = s.queue.find((q) => q.id === id);
-  if (!item) {
-    return;
-  }
-  // Direct versturen met voorrang; het onderbroken bericht komt vooraan de wachtrij en gaat daarna alsnog.
-  sendTo(tab, { type: 'send', text: item.text, attachments: item.attachments, force: s.running });
+  sendTo(tab, { type: 'send', text, attachments, force: s.running });
   const interrupted = s.running && s.lastSent ? [{ ...s.lastSent, id: ++queueId, resumed: true }] : [];
+  const rest = removeQueueId === undefined ? s.queue : s.queue.filter((q) => q.id !== removeQueueId);
   tab.store.setState({
-    queue: [...interrupted, ...s.queue.filter((q) => q.id !== id)],
-    lastSent: { text: item.text, attachments: item.attachments },
+    queue: [...interrupted, ...rest],
+    lastSent: { text, attachments },
     running: true,
     promptSuggestion: null,
     items: [
       ...s.items,
-      { kind: 'user', id: `local-${Date.now()}`, text: item.text, attachments: item.attachments.filter((a) => a.kind !== 'image').map((a) => a.name), images: imageUrls(item.attachments) },
+      { kind: 'user', id: `local-${Date.now()}`, text, attachments: attachments.filter((a) => a.kind !== 'image').map((a) => a.name), images: imageUrls(attachments) },
     ],
   });
+};
+
+export const prioritize = (id: number) => {
+  const item = activeTab().store.getState().queue.find((q) => q.id === id);
+  if (item) {
+    sendNow(item.text, item.attachments, id);
+  }
 };
 
 /** Meegestuurde afbeeldingen als data-URL, om in de chat te tonen. */
@@ -485,11 +501,19 @@ export const addUserItem = (text: string, attachments: Attachment[]) =>
     promptSuggestion: null,
   }));
 
-/** Opent het gesprek van de subagent die door deze Agent-tool is gestart. */
+/** Opent het gesprek van de subagent in het taken-zijpaneel (zonder popup). */
 export const openSubagent = (toolUseId: string) => {
-  setTab({ subagentView: { toolUseId, items: null } });
+  const match = activeTab().store.getState().tasks.find((t) => t.toolUseId === toolUseId);
+  setTab({
+    tasksPanelOpen: true,
+    selectedTaskId: match?.id ?? toolUseId,
+    subagentView: { toolUseId, items: null },
+  });
   send({ type: 'subagent', toolUseId });
 };
+export const toggleTasksPanel = () => setTab((s) => ({ tasksPanelOpen: !s.tasksPanelOpen }));
+export const closeTasksPanel = () => setTab({ tasksPanelOpen: false, subagentView: null, taskOutput: null });
+export const selectTask = (taskId: string | null) => setTab({ selectedTaskId: taskId, tasksPanelOpen: true });
 export const refreshSubagent = (toolUseId: string) => send({ type: 'subagent', toolUseId });
 export const closeSubagent = () => setTab({ subagentView: null });
 export const closeTaskOutput = () => setTab({ taskOutput: null });
@@ -527,7 +551,14 @@ export const currentTab = () => activeTab().store.getState();
 /** Zet tekst in het invoerveld van het actieve tabblad (bv. een slash-command). */
 export const insertInComposer = (text: string) => window.dispatchEvent(new CustomEvent('composer-insert', { detail: text }));
 export const focusComposer = () => window.dispatchEvent(new Event('composer-focus'));
-export const focusTerminal = () => window.dispatchEvent(new Event('terminal-focus'));
+export const focusTerminal = () => {
+  if (useApp.getState().terminalHidden) {
+    useApp.setState({ terminalHidden: false });
+    requestAnimationFrame(() => window.dispatchEvent(new Event('terminal-focus')));
+    return;
+  }
+  window.dispatchEvent(new Event('terminal-focus'));
+};
 
 export const answerQuestion = (id: string, answers: Record<string, string> | null, chat = false) => {
   send({ type: 'question_response', id, answers, chat });
@@ -586,6 +617,7 @@ const addTerminal = (terminal: Omit<TerminalInfo, 'id' | 'tabId'>) => {
     activeTerminal: id,
     // Nieuwe terminals openen direct als paneel rechts; groot maken kan met de knop.
     terminalMinimized: true,
+    terminalHidden: false,
   }));
   return id;
 };
@@ -602,24 +634,30 @@ export const runInTerminal = (command: string) => {
   const { terminals, activeTerminal, activeId } = useApp.getState();
   const current = terminals.find((t) => t.id === activeTerminal);
   if (current?.shell !== undefined && current.tabId === activeId) {
+    useApp.setState({ terminalHidden: false });
     sendToTab(current.tabId, { type: 'pty_input', id: current.id, data: `${command}\r` });
     return;
   }
   addTerminal({ shell: command, title: command });
 };
 
-export const setTerminalMinimized = (terminalMinimized: boolean) => useApp.setState({ terminalMinimized });
-export const activateTerminal = (activeTerminal: string) => useApp.setState({ activeTerminal });
+export const setTerminalMinimized = (terminalMinimized: boolean) => useApp.setState({ terminalMinimized, terminalHidden: false });
+export const setTerminalHidden = (terminalHidden: boolean) => useApp.setState({ terminalHidden });
+export const activateTerminal = (activeTerminal: string) => useApp.setState({ activeTerminal, terminalHidden: false });
 export const setTerminalTitle = (id: string, title: string) =>
   useApp.setState((s) => ({ terminals: s.terminals.map((t) => (t.id === id ? { ...t, title } : t)) }));
 
-/** Knop in de tabbalk: paneel tonen, of een eerste shell openen als er nog geen terminal is. */
+/** Knop in de tabbalk: paneel verbergen/tonen zonder terminals te sluiten, of een eerste shell openen. */
 export const toggleTerminalPanel = () => {
-  const { terminals, terminalMinimized } = useApp.getState();
+  const { terminals, terminalHidden } = useApp.getState();
   if (terminals.length === 0) {
     openShell();
+  } else if (terminalHidden) {
+    useApp.setState({ terminalHidden: false });
+    requestAnimationFrame(() => window.dispatchEvent(new Event('terminal-focus')));
   } else {
-    setTerminalMinimized(!terminalMinimized);
+    useApp.setState({ terminalHidden: true });
+    focusComposer();
   }
 };
 
@@ -645,6 +683,7 @@ export const closeTerminal = (id?: string) => {
   useApp.setState({
     terminals: rest,
     activeTerminal: activeTerminal === target.id ? (rest[Math.max(0, index - 1)]?.id ?? null) : activeTerminal,
+    terminalHidden: rest.length === 0 ? false : useApp.getState().terminalHidden,
   });
 };
 export const clearTerminalHint = () => setTab({ terminalHint: null });
@@ -863,7 +902,6 @@ const applyEvent = (tab: Tab, event: ServerEvent) => {
         running: event.running,
         voorbereiding: event.running ? s.voorbereiding : null,
         promptSuggestion: event.running ? null : s.promptSuggestion,
-        permissions: event.running ? s.permissions : [],
         items: event.running ? s.items : s.items.map((i) => (i.kind === 'tool' && !i.done ? { ...i, done: true } : i)),
       }));
       return;
@@ -970,7 +1008,15 @@ const connect = (tab: Tab) => {
   };
   socket.onmessage = (message) => applyEvent(tab, JSON.parse(String(message.data)) as ServerEvent);
   socket.onclose = () => {
-    tab.store.setState({ connected: false });
+    tab.store.setState((s) => ({
+      connected: false,
+      running: false,
+      voorbereiding: null,
+      tasks: [],
+      permissions: [],
+      questions: [],
+      items: s.items.map((i) => (i.kind === 'tool' && !i.done ? { ...i, done: true } : i.kind === 'assistant' && i.streaming ? { ...i, streaming: false } : i)),
+    }));
     setTimeout(() => connect(tab), 2000);
   };
 };

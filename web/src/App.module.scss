@@ -4,6 +4,7 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
+  overflow: hidden;
 }
 
 .body {
@@ -19,11 +20,6 @@
   flex-direction: column;
   flex: 1 1 auto;
   min-width: 0;
-  background: var(--app-pagina);
-}
-
-// Kerstthema: de decoratie ligt achter de app; de achtergrond van body blijft, maar de chat zelf moet erdoor laten kijken.
-:global(:root[data-kerst]) .main {
   background: transparent;
 }
 
@@ -32,8 +28,9 @@
   display: flex;
   align-items: center;
   gap: var(--ruimte-2);
-  margin: var(--ruimte-3) var(--ruimte-5) 0;
-  padding: var(--ruimte-2) var(--ruimte-3);
+  width: min(var(--chat-max-breedte), calc(100% - 48px));
+  margin: var(--ruimte-3) auto 0;
+  padding: var(--ruimte-2) var(--ruimte-4);
   border-radius: var(--vorm-md);
   background: var(--status-waarschuwing-zacht);
   color: var(--status-waarschuwing);

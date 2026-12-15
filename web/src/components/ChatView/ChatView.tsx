@@ -1,15 +1,19 @@
-import { Loader2, Paperclip, X, Zap } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react';
-import type { ChatItem } from '../../../../shared/protocol';
+import { Check, ChevronDown, ChevronRight, ChevronUp, Copy, FolderGit2, Layers, Loader2, Paperclip, X, Zap } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react';
+import type { ChatItem, ToolItem } from '../../../../shared/protocol';
+import { native } from '../../native';
 import { dequeue, imageUrls, prioritize, TabIdContext, useApp, useTabState } from '../../store';
 import ImagePreview from '../ui/ImagePreview';
 import Markdown from '../Markdown/Markdown';
 import ChatSearch from './ChatSearch';
 import QuoteButton from './QuoteButton';
 import Poppetje from '../Poppetje/Poppetje';
+import QuestionDialog from '../QuestionDialog/QuestionDialog';
 import ToolCard from '../ToolCard/ToolCard';
-import { Chip, Knop } from '../ui/knoppen';
+import { Chip, Knop } from '../../vertex';
 import styles from './ChatView.module.scss';
+
+const USER_COLLAPSE_PX = 220;
 
 /** Meegestuurde afbeeldingen als miniaturen; klik voor groot. */
 const ChatImages = ({ images }: { images: string[] }) => {
@@ -26,16 +30,156 @@ const ChatImages = ({ images }: { images: string[] }) => {
   );
 };
 
+/** Gebruikersbericht; lange teksten worden standaard ingeklapt met fade-out en een knop om uit te klappen. */
+const UserText = ({ text, jumpToQuotes }: { text: string; jumpToQuotes?: boolean }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [overflow, setOverflow] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) {
+      return undefined;
+    }
+    const measure = () => setOverflow(el.scrollHeight > USER_COLLAPSE_PX + 24);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [text]);
+
+  const collapsed = overflow && !expanded;
+
+  return (
+    <>
+      <div
+        ref={ref}
+        className={collapsed ? `${styles.userText} ${styles.userTextCollapsed}` : styles.userText}
+        data-quotable
+      >
+        <Markdown text={text} jumpToQuotes={jumpToQuotes} />
+      </div>
+      {overflow && (
+        <button type="button" className={styles.expandButton} onClick={() => setExpanded((e) => !e)}>
+          {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          <span>{expanded ? 'Minder tonen' : 'Meer tonen'}</span>
+        </button>
+      )}
+    </>
+  );
+};
+
+const AssistantMessage = ({ text, streaming }: { text: string; streaming?: boolean }) => {
+  const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  return (
+    <div data-quotable className={streaming ? `${styles.assistant} ${styles.streaming}` : styles.assistant}>
+      <Markdown text={text} />
+      {!streaming && text.trim().length > 0 && (
+        <div className={styles.assistantActions}>
+          <button type="button" className={styles.copyButton} onClick={copy} title={copied ? 'Gekopieerd' : 'Antwoord kopiëren'}>
+            {copied ? <Check size={12} /> : <Copy size={12} />}
+            <span>{copied ? 'Gekopieerd' : 'Kopiëren'}</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const summarizeToolGroup = (tools: ToolItem[]) => {
+  const counts = new Map<string, { count: number; format: (n: number) => string }>();
+  const add = (key: string, format: (n: number) => string) => {
+    const entry = counts.get(key);
+    if (entry) {
+      entry.count += 1;
+    } else {
+      counts.set(key, { count: 1, format });
+    }
+  };
+
+  for (const tool of tools) {
+    if (tool.name === 'Bash' || tool.name === 'BashOutput') {
+      add('bash', (n) => (n === 1 ? '1 commando' : `${n} commando's`));
+    } else if (tool.name === 'Read') {
+      add('read', (n) => (n === 1 ? '1 bestand gelezen' : `${n} bestanden gelezen`));
+    } else if (['Edit', 'MultiEdit', 'Write', 'NotebookEdit'].includes(tool.name)) {
+      add('edit', (n) => (n === 1 ? '1 bestand bewerkt' : `${n} bestanden bewerkt`));
+    } else if (['Grep', 'Glob'].includes(tool.name)) {
+      add('search', (n) => (n === 1 ? '1 zoekactie' : `${n} zoekacties`));
+    } else if (['WebFetch', 'WebSearch'].includes(tool.name)) {
+      add('web', (n) => (n === 1 ? '1 webactie' : `${n} webacties`));
+    } else if (tool.name === 'Agent' || tool.name === 'Task') {
+      add('agent', (n) => (n === 1 ? '1 subagent' : `${n} subagents`));
+    } else {
+      const mcp = tool.name.match(/^mcp__([^_]+(?:_[^_]+)*)__(.+)$/);
+      if (mcp) {
+        const plugin = mcp[1];
+        add(`mcp:${plugin}`, (n) => `${plugin} ${n}×`);
+      } else {
+        add(`other:${tool.name}`, (n) => (n === 1 ? tool.name : `${tool.name} ${n}×`));
+      }
+    }
+  }
+
+  return [...counts.values()].map(({ count, format }) => format(count)).join(', ');
+};
+
+const ToolGroup = ({ tools }: { tools: ToolItem[] }) => (
+  <details className={styles.toolGroup}>
+    <summary className={styles.toolGroupHeader}>
+      <ChevronRight size={12} className={styles.toolGroupChevron} />
+      <Layers size={12} className={styles.toolGroupIcon} />
+      <span className={styles.toolGroupSummary}>{summarizeToolGroup(tools)}</span>
+      <span className={styles.toolGroupCount}>{tools.length} stappen</span>
+    </summary>
+    <div className={styles.toolGroupBody}>{tools.map((tool) => <ToolCard key={tool.id} tool={tool} />)}</div>
+  </details>
+);
+
+type GroupedEntry = ChatItem | { kind: 'tool_group'; id: string; tools: ToolItem[] };
+
+const canCollapseTool = (item: ChatItem, pendingIds: Set<string>): item is ToolItem =>
+  item.kind === 'tool' && item.done && !item.isError && item.name !== 'AskUserQuestion' && !pendingIds.has(item.id);
+
+const groupItems = (items: ChatItem[], collapse: boolean, pendingIds: Set<string>): GroupedEntry[] => {
+  if (!collapse) {
+    return items;
+  }
+  const result: GroupedEntry[] = [];
+  let buffer: ToolItem[] = [];
+  const flush = () => {
+    if (buffer.length >= 2) {
+      result.push({ kind: 'tool_group', id: `group-${buffer[0].id}`, tools: buffer });
+    } else if (buffer.length === 1) {
+      result.push(buffer[0]);
+    }
+    buffer = [];
+  };
+  for (const item of items) {
+    if (canCollapseTool(item, pendingIds)) {
+      buffer.push(item);
+    } else {
+      flush();
+      result.push(item);
+    }
+  }
+  flush();
+  return result;
+};
+
 export const renderItem = (item: ChatItem) => {
   switch (item.kind) {
     case 'user':
       return (
         <div key={item.id} className={styles.user}>
-          {item.text && (
-            <div className={styles.userText} data-quotable>
-              <Markdown text={item.text} jumpToQuotes />
-            </div>
-          )}
+          {item.text && <UserText text={item.text} jumpToQuotes />}
           {item.images && item.images.length > 0 && <ChatImages images={item.images} />}
           {item.attachments.length > 0 && (
             <div className={styles.attachments}>
@@ -50,11 +194,7 @@ export const renderItem = (item: ChatItem) => {
         </div>
       );
     case 'assistant':
-      return (
-        <div key={item.id} data-quotable className={item.streaming ? `${styles.assistant} ${styles.streaming}` : styles.assistant}>
-          <Markdown text={item.text} />
-        </div>
-      );
+      return <AssistantMessage key={item.id} text={item.text} streaming={item.streaming} />;
     case 'tool':
       return <ToolCard key={item.id} tool={item} />;
     case 'marker':
@@ -72,17 +212,23 @@ const ChatView = ({ tabId, active }: { tabId: number; active: boolean }) => {
   const running = useTabState(tabId, (s) => s.running);
   const cwd = useTabState(tabId, (s) => s.cwd);
   const queue = useTabState(tabId, (s) => s.queue);
+  const permissions = useTabState(tabId, (s) => s.permissions);
+  const hasQuestion = useTabState(tabId, (s) => s.questions.length > 0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const last = items[items.length - 1];
+  const entries = useMemo(
+    () => groupItems(items, !running, new Set(permissions.map((p) => p.id))),
+    [items, running, permissions],
+  );
 
   useLayoutEffect(() => {
     const el = scrollRef.current;
-    if (el && (stick.current || last?.kind === 'user')) {
+    if (el && (stick.current || last?.kind === 'user' || hasQuestion)) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [items, running, last, queue.length]);
+  }, [items, running, last, queue.length, hasQuestion]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -120,56 +266,72 @@ const ChatView = ({ tabId, active }: { tabId: number; active: boolean }) => {
       aria-busy={running}
     >
       <TabIdContext.Provider value={tabId}>
-      <div ref={innerRef} className={styles.inner} data-chatkolom>
-        {items.length === 0 && !running && (
-          <div className={styles.empty}>{cwd ? `Claude Code werkt in ${cwd}` : 'Kies eerst een project'}</div>
-        )}
-        {items.map(renderItem)}
-        <Poppetje tabId={tabId} actief={active} />
-        {queue
-          .filter((q) => !q.resumed)
-          .map((q) => (
-            <div key={`queued-${q.id}`} className={`${styles.user} ${styles.queued}`}>
-              {q.text && (
-                <div className={styles.userText}>
-                  <Markdown text={q.text} />
-                </div>
+        <div ref={innerRef} className={styles.inner} data-chatkolom>
+          {items.length === 0 && !running && (
+            <div className={styles.empty}>
+              {cwd ? (
+                <>
+                  <div className={styles.emptyTitle}>
+                    <FolderGit2 size={18} />
+                    <span>{cwd.split('/').pop() ?? cwd}</span>
+                  </div>
+                  <div className={styles.emptyPath}>{cwd}</div>
+                  <div className={styles.emptyHint}>
+                    Typ een vraag, <code>/</code> voor commando&apos;s of <code>!</code> voor een shell-commando.
+                  </div>
+                </>
+              ) : (
+                <div className={styles.emptyHint}>Kies eerst een project in de zijbalk.</div>
               )}
-              <ChatImages images={imageUrls(q.attachments)} />
-              {q.attachments.some((a) => a.kind !== 'image') && (
-                <div className={styles.attachments}>
-                  {q.attachments.filter((a) => a.kind !== 'image').map((a, index) => (
-                    <Chip key={index}>
-                      <Paperclip size={12} />
-                      {a.name}
-                    </Chip>
-                  ))}
-                </div>
-              )}
-              <div className={styles.queuedBar}>
-                <span>In wachtrij</span>
-                <Knop
-                  variant="tertiair"
-                  maat="s"
-                  icoon={<Zap size={14} />}
-                  onClick={() => prioritize(q.id)}
-                  title="Claude onderbreken en dit bericht nu versturen"
-                >
-                  Nu versturen
-                </Knop>
-                <button
-                  type="button"
-                  className={styles.dequeue}
-                  onClick={() => dequeue(q.id)}
-                  aria-label="Uit wachtrij halen"
-                  title="Uit wachtrij halen"
-                >
-                  <X size={14} />
-                </button>
-              </div>
             </div>
-          ))}
-      </div>
+          )}
+          {entries.map((entry) =>
+            entry.kind === 'tool_group' ? <ToolGroup key={entry.id} tools={entry.tools} /> : renderItem(entry),
+          )}
+          <QuestionDialog tabId={tabId} />
+          <Poppetje tabId={tabId} actief={active} />
+          {queue
+            .filter((q) => !q.resumed)
+            .map((q) => (
+              <div key={`queued-${q.id}`} className={`${styles.user} ${styles.queued}`}>
+                {q.text && <UserText text={q.text} />}
+                <ChatImages images={imageUrls(q.attachments)} />
+                {q.attachments.some((a) => a.kind !== 'image') && (
+                  <div className={styles.attachments}>
+                    {q.attachments
+                      .filter((a) => a.kind !== 'image')
+                      .map((a, index) => (
+                        <Chip key={index}>
+                          <Paperclip size={12} />
+                          {a.name}
+                        </Chip>
+                      ))}
+                  </div>
+                )}
+                <div className={styles.queuedBar}>
+                  <span>In wachtrij</span>
+                  <Knop
+                    variant="tertiair"
+                    maat="s"
+                    icoon={<Zap size={14} />}
+                    onClick={() => prioritize(q.id)}
+                    title={`Claude onderbreken en dit bericht nu versturen (sneltoets: ${native?.platform === 'darwin' ? 'Cmd' : 'Ctrl'}+Enter)`}
+                  >
+                    Nu versturen
+                  </Knop>
+                  <button
+                    type="button"
+                    className={styles.dequeue}
+                    onClick={() => dequeue(q.id)}
+                    aria-label="Uit wachtrij halen"
+                    title="Uit wachtrij halen"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              </div>
+            ))}
+        </div>
       </TabIdContext.Provider>
     </div>
   );

@@ -1,38 +1,42 @@
 @use '../../stijl';
 
 .sidebar {
+  @include stijl.glas;
   display: flex;
   flex-direction: column;
-  flex: 0 0 280px;
-  width: 280px;
+  flex: 0 0 276px;
+  width: 276px;
   min-height: 0;
-  background: var(--app-zijbalk);
-  border-right: 1px solid var(--hoogte-1-rand);
+  margin: var(--ruimte-2) 0 var(--ruimte-2) var(--ruimte-2);
+  border-radius: var(--vorm-lg);
+  overflow: hidden;
 }
 
 .top {
   display: flex;
   align-items: center;
-  gap: var(--ruimte-2);
+  gap: var(--ruimte-1);
   padding: var(--ruimte-3) var(--ruimte-3) var(--ruimte-2);
 }
 
 .project {
-  @include stijl.body-vet;
+  @include stijl.klein;
   display: flex;
   flex: 1 1 auto;
   align-items: center;
   gap: var(--ruimte-2);
   min-width: 0;
-  height: 40px;
+  height: 34px;
   padding: 0 var(--ruimte-3);
-  border: 1px solid var(--lijn-standaard);
+  border: 1px solid var(--glas-rand);
   border-radius: var(--vorm-md);
-  background: var(--hoogte-2-vlak);
+  background: var(--glas-vlak-sterk);
+  box-shadow: inset 0 1px 0 var(--glas-glans);
   color: var(--tekst-hoofd);
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s;
+  transition: border-color 0.14s, box-shadow 0.14s;
 
   svg {
     flex: 0 0 auto;
@@ -60,8 +64,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--ruimte-2);
-  padding: var(--ruimte-1) var(--ruimte-3) var(--ruimte-3);
-  border-bottom: 1px solid var(--lijn-standaard);
+  padding: 0 var(--ruimte-3) var(--ruimte-3);
+  border-bottom: 1px solid var(--glas-rand);
 }
 
 .list {
@@ -71,6 +75,22 @@
   margin: 0;
   padding: var(--ruimte-2);
   list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.groupHeading {
+  @include stijl.label;
+  padding: var(--ruimte-2) var(--ruimte-2) var(--ruimte-1);
+  color: var(--tekst-vaag);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+
+  &:first-child {
+    padding-top: var(--ruimte-1);
+  }
 }
 
 .item {
@@ -79,14 +99,15 @@
   align-items: center;
   gap: var(--ruimte-2);
   width: 100%;
-  height: 36px;
-  padding: 0 var(--ruimte-3);
+  height: 34px;
+  padding: 0 var(--ruimte-2);
   border: 0;
-  border-radius: var(--vorm-sm);
+  border-radius: var(--vorm-md);
   background: transparent;
   color: var(--tekst-hoofd);
   text-align: left;
   cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
 
   &:hover:not(:disabled) {
     background: var(--achtergrond-vlak);
@@ -126,6 +147,7 @@
   @include stijl.label;
   flex: 0 0 auto;
   color: var(--tekst-vaag);
+  font-size: 11px;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
@@ -140,6 +162,6 @@
 
 .empty {
   @include stijl.klein;
-  padding: var(--ruimte-2) var(--ruimte-3);
+  padding: var(--ruimte-3) var(--ruimte-2);
   color: var(--tekst-vaag);
 }

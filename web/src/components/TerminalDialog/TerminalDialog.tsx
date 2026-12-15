@@ -1,7 +1,7 @@
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
-import { ArrowLeftRight, ClipboardPaste, Copy, Maximize2, Minimize2, Plus, SquareTerminal, X } from 'lucide-react';
+import { ArrowLeftRight, ClipboardPaste, Copy, Maximize2, Minimize2, Minus, Plus, SquareTerminal, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { native } from '../../native';
 import {
@@ -15,6 +15,7 @@ import {
   sendToTab,
   previewDockWidth,
   setDockWidth,
+  setTerminalHidden,
   setTerminalMinimized,
   setTerminalTitle,
   TerminalInfo,
@@ -22,7 +23,7 @@ import {
   useApp,
 } from '../../store';
 import { matchesShortcut } from '../../shortcuts';
-import { Icoonknop } from '../ui/knoppen';
+import { Icoonknop } from '../../vertex';
 import styles from './TerminalDialog.module.scss';
 
 // xterm kent geen CSS-variabelen: de kleuren komen uit de Vertex-tokens en worden bij wisselen van licht/donker opnieuw gezet.
@@ -258,7 +259,14 @@ const TerminalDialog = () => {
   const terminals = useApp((s) => s.terminals);
   const activeTerminal = useApp((s) => s.activeTerminal);
   const minimized = useApp((s) => s.terminalMinimized);
+  const hidden = useApp((s) => s.terminalHidden);
   const left = useApp((s) => s.dockSide === 'left');
+
+  useEffect(() => {
+    if (!hidden && terminals.length > 0) {
+      requestAnimationFrame(() => window.dispatchEvent(new Event('terminal-focus')));
+    }
+  }, [hidden, terminals.length]);
 
   // Wisselt de focus tussen het invoerveld en de actieve terminal; zonder terminal opent hij er een.
   useEffect(() => {
@@ -286,7 +294,14 @@ const TerminalDialog = () => {
   }
 
   return (
-    <div className={minimized ? (left ? `${styles.dock} ${styles.dockLeft}` : styles.dock) : styles.backdrop}>
+    <div
+      className={[
+        minimized ? (left ? `${styles.dock} ${styles.dockLeft}` : styles.dock) : styles.backdrop,
+        hidden && styles.panelHidden,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
       {minimized && (
         <div
           className={styles.resizer}
@@ -366,6 +381,17 @@ const TerminalDialog = () => {
             onClick={() => setTerminalMinimized(!minimized)}
           >
             {minimized ? <Maximize2 size={14} /> : <Minimize2 size={14} />}
+          </Icoonknop>
+          <Icoonknop
+            maat={32}
+            aria-label="Minimaliseren"
+            title="Minimaliseren (blijft op de achtergrond draaien)"
+            onClick={() => {
+              setTerminalHidden(true);
+              focusComposer();
+            }}
+          >
+            <Minus size={14} />
           </Icoonknop>
         </div>
         <div className={styles.views}>

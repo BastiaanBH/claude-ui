@@ -1,7 +1,15 @@
 @use '@fontsource-variable/jetbrains-mono';
 
-/* Kleuren, tekst, hoogtes en vorm komen uit vertex/tokens.css (geïmporteerd in main.tsx). */
+/* Kleuren, tekst en hoogtes komen uit vertex/tokens.css (geïmporteerd in main.tsx). */
 :root {
+  /* Subtiele, uitgebalanceerde desktop-rondingen. */
+  --vorm-sm: 6px;
+  --vorm-md: 10px;
+  --vorm-lg: 14px;
+  --vorm-xl: 18px;
+  --vorm-xxl: 22px;
+  --vorm-pill: 999px;
+
   /* --alpha: dekking van de achtergrond (instelbaar in de app); vlakken met inhoud blijven wat dekkender. */
   --alpha: 1;
   --app-pagina: color-mix(in srgb, var(--achtergrond-pagina) calc(var(--alpha) * 100%), transparent);
@@ -9,11 +17,39 @@
   --app-vlak: color-mix(in srgb, var(--hoogte-1-vlak) calc(min(1, var(--alpha) + 0.25) * 100%), transparent);
   --app-invoer: color-mix(in srgb, var(--hoogte-2-vlak) calc(min(1, var(--alpha) + 0.3) * 100%), transparent);
   --app-code: color-mix(in srgb, var(--achtergrond-kaart-2) calc(min(1, var(--alpha) + 0.3) * 100%), transparent);
-  /* Vertex heeft geen monospace-lettertype; code en terminal houden JetBrains Mono. */
+
+  /* Frosted glass tokens (licht standaard; donker hieronder overschreven). */
+  --glas-vlak: color-mix(in srgb, var(--hoogte-1-vlak) 74%, transparent);
+  --glas-vlak-sterk: color-mix(in srgb, var(--hoogte-2-vlak) 84%, transparent);
+  --glas-rand: color-mix(in srgb, var(--hoogte-2-rand) 82%, rgb(255 255 255 / 0.6));
+  --glas-glans: rgb(255 255 255 / 0.72);
+  --schaduw-glas: 0 8px 24px -8px rgb(36 26 51 / 0.12), 0 2px 6px -2px rgb(36 26 51 / 0.05);
+
+  /* Vertex heeft geen monospace-lettertype; code en terminal gebruiken JetBrains Mono. */
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
-  --tabbalk-hoogte: 48px;
-  --statusbalk-hoogte: 30px;
+  --tabbalk-hoogte: 46px;
+  --statusbalk-hoogte: 28px;
   --dock-width: 460px;
+  --chat-max-breedte: 980px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-thema='licht']) {
+    --glas-vlak: color-mix(in srgb, var(--hoogte-1-vlak) 70%, transparent);
+    --glas-vlak-sterk: color-mix(in srgb, var(--hoogte-2-vlak) 78%, transparent);
+    --glas-rand: rgb(255 255 255 / 0.1);
+    --glas-glans: rgb(255 255 255 / 0.07);
+    --schaduw-glas: 0 12px 32px -8px rgb(0 0 0 / 0.45), 0 2px 8px -2px rgb(0 0 0 / 0.25);
+  }
+}
+
+:root[data-thema='donker'] {
+  --glas-vlak: color-mix(in srgb, var(--hoogte-1-vlak) 70%, transparent);
+  --glas-vlak-sterk: color-mix(in srgb, var(--hoogte-2-vlak) 78%, transparent);
+  --glas-rand: rgb(255 255 255 / 0.1);
+  --glas-glans: rgb(255 255 255 / 0.07);
+  --schaduw-glas: 0 12px 32px -8px rgb(0 0 0 / 0.45), 0 2px 8px -2px rgb(0 0 0 / 0.25);
 }
 
 /* Eigen accentkleur uit de instellingen (--eigen-accent, gezet door de app); de rest is hieruit afgeleid. */
@@ -21,8 +57,8 @@
   --accent-vlak: var(--eigen-accent);
   --accent-standaard: var(--eigen-accent);
   --accent-zacht: color-mix(in srgb, var(--eigen-accent) 14%, var(--hoogte-1-vlak));
-  --verloop-accent: linear-gradient(150deg, var(--eigen-accent) 0%, color-mix(in srgb, var(--eigen-accent) 82%, black) 100%);
-  --schaduw-accent: 0 6px 16px -6px color-mix(in srgb, var(--eigen-accent) 32%, transparent);
+  --verloop-accent: var(--eigen-accent);
+  --schaduw-accent: 0 4px 12px -4px color-mix(in srgb, var(--eigen-accent) 34%, transparent);
 }
 
 /* Donker: de tekstkleur-variant van het accent wordt lichter, zoals Vertex dat ook doet. */
@@ -39,7 +75,7 @@
 }
 
 /*
- * Kerstthema: overschrijft de basispalet van Vertex (neutraal → dennengroen, paars → kerstrood),
+ * Kerstthema: overschrijft het basispalet van Vertex (neutraal → dennengroen, paars → kerstrood),
  * zodat alle semantische tokens die daarop bouwen vanzelf meegaan.
  */
 :root[data-kerst] {
@@ -63,21 +99,18 @@
   --paars-150: #ff9b9b;
   --paars-400: #c8232c;
   --paars-750: #4d1c21;
-  --verloop-accent: linear-gradient(150deg, #c8232c 0%, #a51b23 100%);
-  --schaduw-accent: 0 6px 16px -6px rgb(200 35 44 / 0.32);
-  --verloop-gloed: linear-gradient(180deg, #ffd6d6 0%, rgb(255 214 214 / 0) 100%);
+  --verloop-accent: #c8232c;
+  --schaduw-accent: 0 4px 12px -4px rgb(200 35 44 / 0.34);
   --sneeuw: 168 190 210;
 }
 
 @media (prefers-color-scheme: dark) {
   :root[data-kerst]:not([data-thema='licht']) {
-    --verloop-gloed: linear-gradient(180deg, rgb(200 35 44 / 0.35) 0%, rgb(200 35 44 / 0) 100%);
     --sneeuw: 255 255 255;
   }
 }
 
 :root[data-kerst][data-thema='donker'] {
-  --verloop-gloed: linear-gradient(180deg, rgb(200 35 44 / 0.35) 0%, rgb(200 35 44 / 0) 100%);
   --sneeuw: 255 255 255;
 }
 
@@ -103,18 +136,23 @@ body {
 
 button,
 input,
-textarea {
+textarea,
+select {
   font: inherit;
   color: inherit;
 }
 
+::selection {
+  background: color-mix(in srgb, var(--accent-vlak) 24%, transparent);
+}
+
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--tekst-vaag) 45%, transparent);
+  background: color-mix(in srgb, var(--tekst-vaag) 42%, transparent);
   border: 2px solid transparent;
   border-radius: var(--vorm-pill);
   background-clip: padding-box;

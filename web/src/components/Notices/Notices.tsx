@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect } from 'react';
 import { dismissNotice, useStore } from '../../store';
-import { Icoonknop } from '../ui/knoppen';
+import { Icoonknop } from '../../vertex';
 import styles from './Notices.module.scss';
 
 const Notices = () => {

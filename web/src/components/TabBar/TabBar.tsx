@@ -1,7 +1,7 @@
 import { Droplet, PanelLeftClose, PanelLeftOpen, Plus, SquareTerminal, X } from 'lucide-react';
 import { DragEvent, MouseEvent, useEffect, useRef, useState } from 'react';
 import { native } from '../../native';
-import { Chip, Icoonknop } from '../ui/knoppen';
+import { Chip, Icoonknop } from '../../vertex';
 import {
   activateTab,
   closeTab,
@@ -178,6 +178,8 @@ const TabBar = () => {
   const tabIds = useApp((s) => s.tabIds);
   const activeId = useApp((s) => s.activeId);
   const sidebarOpen = useApp((s) => s.sidebarOpen);
+  const terminalCount = useApp((s) => s.terminals.length);
+  const terminalHidden = useApp((s) => s.terminalHidden);
   const sidebarKey = useShortcut('toggleSidebar');
   const newTabKey = useShortcut('newTab');
 
@@ -244,14 +246,24 @@ const TabBar = () => {
         <Plus size={16} />
       </Icoonknop>
       <span className={styles.spacer} />
-      <Icoonknop
-        maat={32}
-        onClick={toggleTerminalPanel}
-        aria-label="Terminal"
-        title="Terminal openen (een nieuwe met + in het terminalpaneel)"
-      >
-        <SquareTerminal size={16} />
-      </Icoonknop>
+      <span className={styles.terminalKnop}>
+        <Icoonknop
+          maat={32}
+          stijl={terminalCount > 0 && !terminalHidden ? 'getint' : 'standaard'}
+          onClick={toggleTerminalPanel}
+          aria-label="Terminal"
+          title={
+            terminalCount === 0
+              ? 'Terminal openen'
+              : terminalHidden
+                ? `Terminal tonen (${terminalCount} actief op de achtergrond)`
+                : 'Terminal minimaliseren'
+          }
+        >
+          <SquareTerminal size={16} />
+        </Icoonknop>
+        {terminalCount > 0 && terminalHidden && <span className={styles.terminalBadge}>{terminalCount}</span>}
+      </span>
       <SettingsButton />
     </div>
   );

@@ -2,7 +2,7 @@ import { ShieldQuestion } from 'lucide-react';
 import type { PermissionDecision } from '../../../../shared/protocol';
 import { removePermission, send, useStore } from '../../store';
 import { ToolInput } from '../ToolCard/ToolCard';
-import { Knop } from '../ui/knoppen';
+import { Knop } from '../../vertex';
 import Dialog from '../ui/Dialog';
 import styles from './PermissionPopup.module.scss';
 

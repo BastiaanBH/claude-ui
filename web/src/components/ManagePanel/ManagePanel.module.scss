@@ -12,7 +12,7 @@
 }
 
 .filter {
-  margin-bottom: var(--ruimte-2);
+  margin-bottom: var(--ruimte-3);
 }
 
 .list {
@@ -21,6 +21,9 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  border: 1px solid var(--lijn-standaard);
+  border-radius: var(--vorm-lg);
+  background: var(--achtergrond-kaart-2);
 }
 
 .item {
@@ -28,8 +31,8 @@
   align-items: center;
   gap: var(--ruimte-3);
   min-height: 56px;
-  padding: var(--ruimte-2) var(--ruimte-1);
-  border-bottom: 1px solid var(--hoogte-4-rand);
+  padding: var(--ruimte-3) var(--ruimte-4);
+  border-bottom: 1px solid var(--lijn-standaard);
 
   &:last-child {
     border-bottom: 0;
@@ -62,13 +65,13 @@
 // De foutmelding van een MCP-server altijd helemaal, anders mis je juist het deel dat zegt wat er mis is.
 .fout {
   @include stijl.klein;
-  color: var(--tekst-gedempt);
+  color: var(--status-negatief);
   overflow-wrap: anywhere;
   user-select: text;
 }
 
 .empty {
   @include stijl.klein;
-  margin: var(--ruimte-2) var(--ruimte-1);
+  margin: var(--ruimte-4);
   color: var(--tekst-vaag);
 }

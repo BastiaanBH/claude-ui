@@ -6,6 +6,9 @@
   padding: 0;
   overflow-y: auto;
   list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .item {
@@ -17,11 +20,16 @@
   height: 40px;
   padding: 0 var(--ruimte-3);
   border: 0;
-  border-radius: var(--vorm-sm);
+  border-radius: var(--vorm-md);
   background: transparent;
   color: var(--tekst-hoofd);
   text-align: left;
   cursor: pointer;
+  transition: background-color 0.12s;
+
+  &:hover:not(.locked) {
+    background: var(--achtergrond-vlak);
+  }
 
   svg {
     flex: 0 0 auto;
@@ -35,7 +43,8 @@
   }
 }
 
-.active {
+.active,
+.active:hover {
   background: var(--accent-zacht);
   color: var(--accent-standaard);
   font-weight: 600;
@@ -129,16 +138,10 @@
   gap: var(--ruimte-1);
 
   input {
+    @include stijl.invoer;
     flex: 1 1 auto;
     min-width: 0;
     height: 32px;
-    padding: 0 var(--ruimte-3);
-    border: 1px solid var(--accent-standaard);
-    border-radius: var(--vorm-sm);
-    outline: none;
-    background: var(--hoogte-2-vlak);
-    box-shadow: 0 0 0 4px var(--accent-zacht);
-    color: var(--tekst-hoofd);
     font-family: var(--font-mono);
     font-size: 12px;
   }

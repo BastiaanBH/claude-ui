@@ -154,6 +154,7 @@ export class ClaudeSession {
   /** De lopende beurt wordt afgebroken voor een voorrangsbericht; zijn einde is niet het einde van het werk. */
   private supersededTurns = 0;
   private readonly tasks = new Map<string, TaskInfo>();
+  private readonly ignoredTasks = new Set<string>();
   private readonly taskOutputs = new Map<string, string>();
   /** Live gesprek per subagent, op id van de Agent-tool die hem startte. */
   private readonly subagentChats = new Map<string, ChatItem[]>();
@@ -270,7 +271,14 @@ export class ClaudeSession {
   }
 
   async stopTask(taskId: string) {
-    await this.q.stopTask(taskId);
+    try {
+      await this.q.stopTask(taskId);
+    } catch {
+      const task = this.tasks.get(taskId);
+      if (task && ['running', 'pending'].includes(task.status)) {
+        this.updateTask(taskId, { status: 'stopped' });
+      }
+    }
   }
 
   /** Laatste deel van de output van een achtergrondtaak (alleen bestanden die de SDK zelf meldde). */
@@ -360,16 +368,97 @@ export class ClaudeSession {
       hasOutput: false,
     };
     const next = { ...current, ...patch };
-    if (!['running', 'pending'].includes(next.status) && !next.endedAt) {
+    if (['running', 'pending'].includes(next.status)) {
+      next.endedAt = undefined;
+    } else if (!next.endedAt) {
       next.endedAt = Date.now();
     }
     this.tasks.set(id, next);
     this.send({ type: 'tasks', tasks: [...this.tasks.values()] });
   }
 
+  private taskKind(taskType: string, subagentType?: unknown): TaskInfo['kind'] {
+    return subagentType || taskType.includes('agent') ? 'agent' : taskType.includes('bash') ? 'bash' : 'other';
+  }
+
+  private sendTasks() {
+    this.send({ type: 'tasks', tasks: [...this.tasks.values()] });
+  }
+
+  /**
+   * Synchroniseert de live achtergrondtaken uit `background_tasks_changed` (bron van waarheid van de SDK),
+   * zodat een gemiste `task_notification` een taak nooit eeuwig op "bezig" laat staan.
+   */
+  private syncBackgroundTasks(
+    live: Array<{ task_id: string; task_type: string; subagent_type?: string; description: string; ambient?: boolean }>,
+  ) {
+    const liveIds = new Set<string>();
+    let changed = false;
+    for (const item of live) {
+      if (item.ambient) {
+        this.ignoredTasks.add(item.task_id);
+        continue;
+      }
+      liveIds.add(item.task_id);
+      const existing = this.tasks.get(item.task_id);
+      if (!existing || !existing.background || !['running', 'pending'].includes(existing.status)) {
+        this.tasks.set(item.task_id, {
+          id: item.task_id,
+          kind: existing?.kind ?? this.taskKind(item.task_type, item.subagent_type),
+          description: item.description || existing?.description || '',
+          subagentType: item.subagent_type ?? existing?.subagentType,
+          background: true,
+          toolUseId: existing?.toolUseId,
+          status: 'running',
+          hasOutput: existing?.hasOutput ?? false,
+          tokens: existing?.tokens,
+          toolUses: existing?.toolUses,
+          durationMs: existing?.durationMs,
+          lastTool: existing?.lastTool,
+          summary: existing?.summary,
+        });
+        changed = true;
+      }
+    }
+    const now = Date.now();
+    for (const [id, task] of this.tasks) {
+      if (task.background && ['running', 'pending'].includes(task.status) && !liveIds.has(id)) {
+        this.tasks.set(id, { ...task, status: 'completed', endedAt: task.endedAt ?? now });
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.sendTasks();
+    }
+  }
+
+  private settleTasks(predicate: (task: TaskInfo) => boolean, status: string) {
+    const now = Date.now();
+    let changed = false;
+    for (const [id, task] of this.tasks) {
+      if (['running', 'pending'].includes(task.status) && predicate(task)) {
+        this.tasks.set(id, { ...task, status, endedAt: task.endedAt ?? now });
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.sendTasks();
+    }
+  }
+
   private handleTaskMessage(message: SDKMessage & { type: 'system' }) {
     const m = message as Record<string, unknown> & { subtype: string; task_id?: string };
     if (!m.task_id) {
+      return;
+    }
+    if (m.subtype === 'task_started' && (m.ambient || m.skip_transcript)) {
+      this.ignoredTasks.add(m.task_id);
+      return;
+    }
+    if (this.ignoredTasks.has(m.task_id)) {
+      if (m.subtype === 'task_notification') {
+        this.ignoredTasks.delete(m.task_id);
+      }
       return;
     }
     const usage = m.usage as { total_tokens: number; tool_uses: number; duration_ms: number } | undefined;
@@ -378,7 +467,7 @@ export class ClaudeSession {
       case 'task_started': {
         const taskType = String(m.task_type ?? '');
         this.updateTask(m.task_id, {
-          kind: m.subagent_type || taskType.includes('agent') ? 'agent' : taskType.includes('bash') ? 'bash' : 'other',
+          kind: this.taskKind(taskType, m.subagent_type),
           description: String(m.description ?? ''),
           subagentType: m.subagent_type as string | undefined,
           background: Boolean(m.is_backgrounded),
@@ -448,7 +537,21 @@ export class ClaudeSession {
 
   async interrupt() {
     this.interrupted = true;
+    this.cancelPending('Gestopt door de gebruiker.');
     await this.q.interrupt();
+  }
+
+  private cancelPending(reason: string) {
+    for (const [id, pending] of this.pending) {
+      this.pending.delete(id);
+      this.send({ type: 'permission_cancelled', id });
+      pending.resolve({ behavior: 'deny', message: reason });
+    }
+    for (const [id, pending] of this.pendingQuestions) {
+      this.pendingQuestions.delete(id);
+      this.send({ type: 'question_cancelled', id });
+      pending.resolve({ behavior: 'deny', message: reason });
+    }
   }
 
   addShellContext(command: string, output: string, exitCode: number) {
@@ -502,6 +605,11 @@ export class ClaudeSession {
   }
 
   close() {
+    for (const timer of this.subagentTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.subagentTimers.clear();
+    this.cancelPending('Sessie gesloten.');
     this.queue.close();
     this.abort.abort();
     this.q.close();
@@ -543,12 +651,14 @@ export class ClaudeSession {
         this.send({ type: 'error', message: error instanceof Error ? error.message : String(error) });
       }
     } finally {
+      this.settleTasks(() => true, 'stopped');
+      this.cancelPending('Sessie gestopt.');
       this.send({ type: 'running', running: false });
     }
   }
 
   private handle(message: SDKMessage) {
-    if ('parent_tool_use_id' in message && message.parent_tool_use_id) {
+    if (message.type !== 'system' && 'parent_tool_use_id' in message && message.parent_tool_use_id) {
       // Activiteit van een subagent: tonen in de kaart van de Agent-tool die hem startte.
       this.recordSubagent(message.parent_tool_use_id, message);
       if (message.type === 'assistant') {
@@ -568,6 +678,10 @@ export class ClaudeSession {
       case 'system':
         if (message.subtype.startsWith('task_')) {
           this.handleTaskMessage(message);
+        } else if (message.subtype === 'background_tasks_changed') {
+          this.syncBackgroundTasks(
+            (message as unknown as { tasks?: Array<{ task_id: string; task_type: string; subagent_type?: string; description: string; ambient?: boolean }> }).tasks ?? [],
+          );
         } else if (message.subtype === 'init') {
           this.sessionId = message.session_id;
           this.send({
@@ -623,6 +737,7 @@ export class ClaudeSession {
       case 'user':
         for (const result of toolResults(message.message)) {
           this.send({ type: 'tool_end', ...result });
+          this.settleTasks((t) => !t.background && t.toolUseId === result.id, result.isError ? 'failed' : 'completed');
         }
         return;
       case 'result': {
@@ -676,12 +791,14 @@ export class ClaudeSession {
               ? message.errors?.join('\n')
               : undefined,
         });
+        const wasInterrupted = this.interrupted;
         this.interrupted = false;
         if (this.supersededTurns > 0) {
           // Afgebroken voor een voorrangsbericht: dat bericht loopt nu, dus nog niet "klaar" melden.
           this.supersededTurns -= 1;
           return;
         }
+        this.settleTasks((t) => !t.background, wasInterrupted ? 'stopped' : 'completed');
         this.turnActive = false;
         this.send({ type: 'running', running: false });
         this.onTurnDone();

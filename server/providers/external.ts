@@ -42,9 +42,21 @@ export abstract class ExternalSession {
 
   interrupt() {
     this.interrupted = true;
-    this.child?.kill('SIGINT');
     const child = this.child;
-    setTimeout(() => child?.kill('SIGTERM'), 3000).unref();
+    if (!child || child.exitCode !== null || child.signalCode !== null) {
+      return;
+    }
+    child.kill('SIGINT');
+    setTimeout(() => {
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill('SIGTERM');
+        setTimeout(() => {
+          if (child.exitCode === null && child.signalCode === null) {
+            child.kill('SIGKILL');
+          }
+        }, 2000).unref();
+      }
+    }, 3000).unref();
   }
 
   close() {
@@ -83,14 +95,23 @@ export abstract class ExternalSession {
         watch(text);
         options.onStderr?.(text);
       });
+      let settled = false;
+      const finish = (code: number | null) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        if (this.child === child) {
+          this.child = null;
+        }
+        resolve({ code, stdout, stderr, auth, missing });
+      };
       child.on('error', (error: NodeJS.ErrnoException) => {
         missing = error.code === 'ENOENT';
         stderr += error.message;
+        finish(null);
       });
-      child.on('close', (code) => {
-        this.child = null;
-        resolve({ code, stdout, stderr, auth, missing });
-      });
+      child.on('close', (code) => finish(code));
       child.stdin.on('error', () => undefined);
       child.stdin.end(options.prompt);
     });

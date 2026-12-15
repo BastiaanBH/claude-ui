@@ -1,110 +1,354 @@
 @use '../../code' as code;
 @use '../../stijl';
 
-.panel {
-  width: min(1200px, calc(100% - 48px));
-  margin: 0 auto var(--ruimte-2);
-  border: 1px solid var(--hoogte-1-rand);
-  border-radius: var(--vorm-lg);
-  background: var(--app-vlak);
-  box-shadow: var(--schaduw-hoogte-1);
-}
-
-.header {
-  @include stijl.label;
-  display: flex;
+/* Compacte trigger in de statusbalk */
+.trigger {
+  display: inline-flex;
   align-items: center;
-  gap: var(--ruimte-2);
-  width: 100%;
-  height: 36px;
-  padding: 0 var(--ruimte-4);
-  border: 0;
-  border-radius: var(--vorm-lg);
-  background: transparent;
+  gap: 6px;
+  height: 21px;
+  padding: 0 8px;
+  border: 1px solid var(--glas-rand);
+  border-radius: var(--vorm-sm);
+  background: var(--glas-vlak-sterk);
   color: var(--tekst-hoofd);
-  text-align: left;
+  font: 600 11.5px/16px var(--tekst-familie);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   cursor: pointer;
+  transition: border-color 0.14s, background-color 0.14s;
 
-  > svg {
-    color: var(--tekst-vaag);
+  &:hover,
+  &.triggerOpen {
+    border-color: var(--accent-standaard);
   }
 }
 
-.counts {
-  display: flex;
-  gap: var(--ruimte-3);
-  margin-left: auto;
-  color: var(--tekst-vaag);
-  font-weight: 400;
-}
-
-.active {
+.triggerActive {
   color: var(--status-waarschuwing);
-  font-weight: 600;
 }
 
-.list {
-  max-height: 200px;
-  overflow-y: auto;
-  margin: 0;
-  padding: var(--ruimte-1) var(--ruimte-2) var(--ruimte-2);
-  list-style: none;
-  border-top: 1px solid var(--lijn-standaard);
+.dotRunning,
+.dotDone,
+.dotError {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
 }
 
-.row {
+.dotRunning {
+  background: var(--status-waarschuwing);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.dotDone {
+  background: var(--status-positief);
+}
+
+.dotError {
+  background: var(--status-negatief);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Zwevend glazen zijpaneel naast de chat (geen popup) */
+.drawer {
+  @include stijl.glas;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 460px;
+  width: 460px;
+  max-width: 45vw;
+  min-height: 0;
+  margin: var(--ruimte-2) var(--ruimte-2) var(--ruimte-2) 0;
+  border-radius: var(--vorm-lg);
+  overflow: hidden;
+}
+
+.drawerHeader {
   @include stijl.klein;
   display: flex;
   align-items: center;
   gap: var(--ruimte-2);
-  min-height: 40px;
-  padding: var(--ruimte-1) var(--ruimte-2);
+  flex: 0 0 auto;
+  height: 40px;
+  padding: 0 var(--ruimte-2) 0 var(--ruimte-3);
+  border-bottom: 1px solid var(--glas-rand);
+  background: color-mix(in srgb, var(--achtergrond-kaart-2) 60%, transparent);
 }
 
-.icon {
-  display: flex;
+.headerIcon {
   flex: 0 0 auto;
   color: var(--accent-standaard);
 }
 
-.main {
+.headerTitle {
+  font-weight: 600;
+  color: var(--tekst-hoofd);
+}
+
+.activeCount {
+  @include stijl.label;
+  color: var(--status-waarschuwing);
+  font-variant-numeric: tabular-nums;
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+/* Compacte takenlijst bovenaan het paneel */
+.taskList {
+  flex: 0 0 auto;
+  max-height: 190px;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--ruimte-2);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-bottom: 1px solid var(--glas-rand);
+}
+
+.taskItem {
+  @include stijl.klein;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--vorm-md);
+  background: transparent;
+  color: var(--tekst-hoofd);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s;
+
+  &:hover {
+    background: var(--achtergrond-vlak);
+  }
+}
+
+.taskItemActive,
+.taskItemActive:hover {
+  background: var(--accent-zacht);
+  border-color: color-mix(in srgb, var(--accent-standaard) 24%, transparent);
+}
+
+.taskIcon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--tekst-gedempt);
+}
+
+.taskItemBody {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
+  gap: 1px;
 }
 
-.desc {
+.taskItemTop {
   display: flex;
   align-items: center;
-  gap: var(--ruimte-2);
+  gap: 6px;
   min-width: 0;
 }
 
-.descText,
-.sub {
+.taskType {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-standaard);
+}
+
+.taskItemTitle {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  font-weight: 500;
 }
 
-.sub {
+.taskItemSub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: 11px;
   color: var(--tekst-vaag);
+}
+
+.taskItemMeta {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--tekst-vaag);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Detailvlak voor de geselecteerde taak of subagent */
+.detail {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.detailHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: var(--ruimte-3) var(--ruimte-4);
+  border-bottom: 1px solid var(--glas-rand);
+  background: color-mix(in srgb, var(--achtergrond-kaart-2) 40%, transparent);
+}
+
+.detailTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ruimte-2);
+}
+
+.detailBadges,
+.detailActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.detailTitle {
+  @include stijl.body-vet;
+  color: var(--tekst-hoofd);
+}
+
+.detailMeta {
+  @include stijl.klein;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--tekst-gedempt);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat {
+  font-size: 11.5px;
+  color: var(--tekst-vaag);
+}
+
+.currentStep {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--accent-standaard);
+}
+
+.summaryText {
+  font-size: 12px;
+  color: var(--tekst-gedempt);
+}
+
+.detailBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--ruimte-3) var(--ruimte-4);
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ruimte-3);
+}
+
+.activityList {
+  margin: 0;
+  padding-left: 18px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--tekst-gedempt);
+}
+
+.activityText {
+  font-family: var(--tekst-familie);
+  font-style: italic;
+  color: var(--tekst-vaag);
+  list-style: none;
+}
+
+.liveFooter {
+  @include stijl.klein;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: var(--ruimte-3);
+  padding: 8px 10px;
+  border-radius: var(--vorm-md);
+  background: var(--achtergrond-vlak);
+  color: var(--tekst-gedempt);
   font-family: var(--font-mono);
   font-size: 11.5px;
 }
 
-.meta {
-  @include stijl.label;
-  flex: 0 0 auto;
+.outputWrap {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--glas-rand);
+  border-radius: var(--vorm-md);
+  background: var(--app-code);
+  overflow: hidden;
+}
+
+.outputBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--glas-rand);
+  background: var(--achtergrond-kaart-2);
+  font-size: 11.5px;
   color: var(--tekst-vaag);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
+}
+
+.copyBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--vorm-sm);
+  background: transparent;
+  color: var(--tekst-gedempt);
+  font-size: 11.5px;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--achtergrond-vlak);
+    color: var(--tekst-hoofd);
+  }
 }
 
 .output {
-  @include code.block;
-  max-height: 60vh;
-  overflow: auto;
+  @include code.block(transparent);
+  border: 0;
+  border-radius: 0;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  @include stijl.klein;
+  margin: var(--ruimte-4);
+  color: var(--tekst-vaag);
 }

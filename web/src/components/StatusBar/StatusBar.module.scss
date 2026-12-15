@@ -4,12 +4,14 @@
   @include stijl.label;
   display: flex;
   align-items: center;
-  gap: var(--ruimte-4);
+  gap: var(--ruimte-3);
   flex: 0 0 auto;
   height: var(--statusbalk-hoogte);
   padding: 0 var(--ruimte-3);
-  background: var(--app-pagina);
-  border-top: 1px solid var(--lijn-standaard);
+  background: var(--glas-vlak);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border-top: 1px solid var(--glas-rand);
   color: var(--tekst-gedempt);
   font-weight: 400;
   white-space: nowrap;
@@ -64,7 +66,7 @@
   text-overflow: ellipsis;
   text-align: right;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--tekst-vaag);
 }
 
@@ -77,6 +79,7 @@
 .usage {
   display: inline-flex;
   align-items: center;
+  min-width: 0;
   padding: 0;
   border: 0;
   border-radius: var(--vorm-sm);
@@ -85,26 +88,32 @@
   font: inherit;
   cursor: pointer;
 
-  &:hover {
-    background: var(--achtergrond-vlak);
+  &:hover .chip {
+    border-color: var(--accent-standaard);
   }
 }
 
 .quota {
   display: inline-flex;
   align-items: center;
-  gap: var(--ruimte-2);
+  gap: 6px;
   min-width: 0;
 }
 
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--ruimte-3);
-  height: 22px;
-  padding: 0 var(--ruimte-2);
+  gap: 7px;
+  height: 21px;
+  padding: 0 8px;
+  border: 1px solid var(--glas-rand);
   border-radius: var(--vorm-sm);
-  background: var(--achtergrond-vlak);
+  background: var(--glas-vlak-sterk);
+  transition: border-color 0.14s;
+}
+
+.chipPrimary {
+  gap: 10px;
 }
 
 .chipName {
@@ -112,26 +121,65 @@
   font-weight: 600;
 }
 
+.statusDot {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
 .meter {
   display: inline-flex;
   align-items: center;
-  gap: var(--ruimte-1);
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-variant-numeric: tabular-nums;
 }
 
 .track {
   position: relative;
-  width: 28px;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--lijn-standaard);
+  width: 34px;
+  height: 5px;
+  border-radius: var(--vorm-pill);
+  background: var(--achtergrond-spoor);
 }
 
 .fill {
   position: absolute;
   inset: 0 auto 0 0;
-  border-radius: 3px;
+  border-radius: var(--vorm-pill);
+}
+
+.target {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 1.5px;
+  margin-left: -0.75px;
+  border-radius: 1px;
+  background: var(--tekst-hoofd);
+  opacity: 0.75;
+}
+
+.pct {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.allowed {
+  color: var(--tekst-vaag);
+  font-weight: 400;
+}
+
+.remaining {
+  color: var(--tekst-gedempt);
+  font-weight: 400;
 }
 
 .fill_ok {

@@ -119,8 +119,13 @@ const antigravityGroups = async (): Promise<LimitGroup[] | undefined> => {
   });
   let parsed: AgyUsage | null = null;
   try {
-    parsed = JSON.parse(stdout) as AgyUsage;
+    const start = stdout.indexOf('{');
+    const end = stdout.lastIndexOf('}');
+    parsed = start >= 0 && end > start ? (JSON.parse(stdout.slice(start, end + 1)) as AgyUsage) : null;
   } catch {
+    return agyCache?.groups;
+  }
+  if (!parsed) {
     return agyCache?.groups;
   }
   const window = (buckets: NonNullable<NonNullable<NonNullable<AgyUsage['command']>['data']>['groups']>[number]['buckets'], name: string): LimitWindow | undefined => {

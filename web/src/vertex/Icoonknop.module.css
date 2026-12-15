@@ -1,47 +1,56 @@
 .ik {
-	all: unset;
-	box-sizing: border-box;
-	display: inline-grid;
-	place-items: center;
-	flex-shrink: 0;
-	width: var(--maat);
-	height: var(--maat);
-	border-radius: 50%;
-	cursor: pointer;
-	transition:
-		filter 0.15s,
-		transform 0.15s;
+  all: unset;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--maat);
+  height: var(--maat);
+  border: 1px solid transparent;
+  border-radius: var(--vorm-md);
+  cursor: pointer;
+  transition:
+    background-color 0.14s,
+    border-color 0.14s,
+    color 0.14s,
+    filter 0.14s,
+    transform 0.1s;
 }
 .standaard {
-	background: var(--hoogte-2-vlak);
-	border: 1px solid var(--hoogte-2-rand);
-	box-shadow: var(--schaduw-hoogte-2);
-	color: var(--accent-standaard);
+  background: transparent;
+  color: var(--tekst-gedempt);
+}
+.standaard:hover {
+  background: var(--glas-vlak-sterk);
+  border-color: var(--glas-rand);
+  color: var(--tekst-hoofd);
 }
 .getint {
-	background: var(--accent-zacht);
-	color: var(--accent-standaard);
+  background: var(--accent-zacht);
+  color: var(--accent-standaard);
+}
+.getint:hover {
+  filter: brightness(0.96);
 }
 .primair {
-	background: var(--verloop-accent);
-	color: var(--tekst-op-accent);
-	box-shadow: var(--schaduw-accent);
-}
-.ik:hover {
-	filter: brightness(0.97);
+  background: var(--accent-vlak);
+  color: var(--tekst-op-accent);
+  box-shadow: var(--schaduw-accent), inset 0 1px 0 rgb(255 255 255 / 0.18);
 }
 .primair:hover {
-	filter: brightness(1.08);
+  filter: brightness(1.08);
 }
 .ik:active {
-	transform: scale(0.94);
+  transform: scale(0.95);
 }
 .ik:focus-visible {
-	outline: 2px solid var(--accent-standaard);
-	outline-offset: 2px;
+  outline: 2px solid var(--accent-standaard);
+  outline-offset: 2px;
 }
 .ik:disabled {
-	opacity: 0.4;
-	cursor: default;
-	transform: none;
+  opacity: 0.38;
+  cursor: default;
+  transform: none;
+  background: transparent;
+  border-color: transparent;
 }

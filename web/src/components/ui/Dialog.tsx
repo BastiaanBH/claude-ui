@@ -1,4 +1,5 @@
 import { ReactNode, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import styles from './ui.module.scss';
 
 type DialogProps = { title: ReactNode; footer?: ReactNode; children: ReactNode; onClose?: () => void; wide?: boolean; scoped?: boolean };
@@ -13,7 +14,7 @@ const Dialog = ({ title, footer, children, onClose, wide, scoped }: DialogProps)
     return () => window.removeEventListener('keydown', handleKey);
   }, [onClose]);
 
-  return (
+  const content = (
     <div className={scoped ? `${styles.backdrop} ${styles.scoped}` : styles.backdrop} onMouseDown={(event) => event.target === event.currentTarget && onClose?.()}>
       <div className={wide ? `${styles.dialog} ${styles.wide}` : styles.dialog} role="dialog" aria-modal="true">
         <div className={styles.dialogHeader}>{title}</div>
@@ -22,6 +23,8 @@ const Dialog = ({ title, footer, children, onClose, wide, scoped }: DialogProps)
       </div>
     </div>
   );
+
+  return scoped ? content : createPortal(content, document.body);
 };
 
 export default Dialog;

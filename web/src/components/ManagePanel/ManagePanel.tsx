@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { insertInComposer, openTerminal, refreshMcpAfterLogin, send, setManageOpen, useApp, useStore } from '../../store';
 import Dialog from '../ui/Dialog';
 import Pill, { PillTone } from '../ui/Pill';
-import { Icoonknop, Knop, Schakelaar, Segmentbalk, Zoekveld } from '../ui/knoppen';
+import { Icoonknop, Knop, Schakelaar, Segmentbalk, Zoekveld } from '../../vertex';
 import styles from './ManagePanel.module.scss';
 
 type Section = 'mcp' | 'commands' | 'agents';

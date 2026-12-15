@@ -10,7 +10,7 @@
 
 .heading {
   @include stijl.label;
-  margin: 0 0 var(--ruimte-2);
+  margin: 0 0 var(--ruimte-2) var(--ruimte-1);
   color: var(--tekst-gedempt);
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -22,11 +22,23 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--ruimte-3) var(--ruimte-5);
-  padding: var(--ruimte-3) 0;
+  padding: var(--ruimte-3) var(--ruimte-4);
+  background: var(--achtergrond-kaart-2);
+  border-left: 1px solid var(--lijn-standaard);
+  border-right: 1px solid var(--lijn-standaard);
   border-bottom: 1px solid var(--lijn-standaard);
 
-  &:last-child {
-    border-bottom: 0;
+  &:first-of-type {
+    border-top: 1px solid var(--lijn-standaard);
+    border-radius: var(--vorm-lg) var(--vorm-lg) 0 0;
+  }
+
+  &:last-of-type {
+    border-radius: 0 0 var(--vorm-lg) var(--vorm-lg);
+  }
+
+  &:first-of-type:last-of-type {
+    border-radius: var(--vorm-lg);
   }
 }
 
@@ -85,7 +97,7 @@
 }
 
 .swatchActive {
-  box-shadow: 0 0 0 2px var(--hoogte-4-vlak), 0 0 0 4px var(--swatch);
+  box-shadow: 0 0 0 2px var(--achtergrond-kaart-2), 0 0 0 4px var(--swatch);
 }
 
 /* Eigen kleur: een kleurenwiel; is er een eigen kleur gekozen, dan komt die in het midden. */
@@ -126,7 +138,7 @@
   padding: 2px var(--ruimte-2);
   border: 1px solid var(--lijn-standaard);
   border-radius: var(--vorm-sm);
-  background: var(--achtergrond-kaart-2);
+  background: var(--hoogte-2-vlak);
   font-family: var(--font-mono);
   white-space: nowrap;
 }

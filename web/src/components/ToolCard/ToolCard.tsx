@@ -3,7 +3,7 @@ import type { Question, ToolItem } from '../../../../shared/protocol';
 import { useContext } from 'react';
 import { openSubagent, TabIdContext, useApp, useTabState } from '../../store';
 import Pill from '../ui/Pill';
-import { Chip } from '../ui/knoppen';
+import { Chip } from '../../vertex';
 import DiffView from './DiffView';
 import styles from './ToolCard.module.scss';
 
@@ -88,29 +88,34 @@ const summary = (tool: ToolItem) => {
   );
 };
 
+const displayName = (name: string) => {
+  const mcp = name.match(/^mcp__([^_]+(?:_[^_]+)*)__(.+)$/);
+  return mcp ? `${mcp[1]} · ${mcp[2]}` : name;
+};
+
 const iconFor = (name: string) => {
   if (name === 'Bash' || name === 'BashOutput') {
-    return <SquareTerminal size={14} />;
+    return <SquareTerminal size={12} />;
   }
   if (['Edit', 'MultiEdit', 'Write', 'NotebookEdit'].includes(name)) {
-    return <FilePen size={14} />;
+    return <FilePen size={12} />;
   }
   if (name === 'Read') {
-    return <FileText size={14} />;
+    return <FileText size={12} />;
   }
   if (['Grep', 'Glob'].includes(name)) {
-    return <Search size={14} />;
+    return <Search size={12} />;
   }
   if (['WebFetch', 'WebSearch'].includes(name)) {
-    return <Globe size={14} />;
+    return <Globe size={12} />;
   }
   if (name === 'TodoWrite') {
-    return <ListTodo size={14} />;
+    return <ListTodo size={12} />;
   }
   if (name === 'AskUserQuestion') {
-    return <MessageCircleQuestion size={14} />;
+    return <MessageCircleQuestion size={12} />;
   }
-  return <Wrench size={14} />;
+  return <Wrench size={12} />;
 };
 
 export const ToolInput = ({ tool }: { tool: ToolItem }) => {
@@ -181,10 +186,10 @@ const ToolCard = ({ tool }: { tool: ToolItem }) => {
         }
       }}
     >
-      <summary className={styles.header}>
-        <ChevronRight size={14} className={styles.chevron} />
+      <summary className={styles.header} title={tool.name}>
+        <ChevronRight size={12} className={styles.chevron} />
         <span className={styles.icon}>{iconFor(tool.name)}</span>
-        <span className={styles.name}>{tool.name}</span>
+        <span className={styles.name}>{displayName(tool.name)}</span>
         <span className={styles.summary}>{summary(tool)}</span>
         {(tool.name === 'Agent' || tool.name === 'Task') && (
           <Chip

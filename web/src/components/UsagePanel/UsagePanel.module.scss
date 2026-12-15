@@ -9,23 +9,42 @@
 
 .empty {
   @include stijl.klein;
-  margin: var(--ruimte-1);
+  margin: var(--ruimte-1) 0 var(--ruimte-3);
   color: var(--tekst-vaag);
+}
+
+.providerBlock {
+  margin-top: var(--ruimte-4);
+}
+
+.inactive {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ruimte-2);
+  margin: var(--ruimte-3) 0 var(--ruimte-2);
 }
 
 .windows {
   display: flex;
   flex-direction: column;
-  gap: var(--ruimte-4);
-  margin: 0 0 var(--ruimte-5);
+  gap: var(--ruimte-2);
+  margin: 0 0 var(--ruimte-4);
   padding: 0;
   list-style: none;
+
+  > li {
+    padding: var(--ruimte-3) var(--ruimte-4);
+    border: 1px solid var(--glas-rand);
+    border-radius: var(--vorm-md);
+    background: color-mix(in srgb, var(--achtergrond-kaart-2) 72%, transparent);
+  }
 }
 
 .row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  gap: var(--ruimte-3);
   margin-bottom: var(--ruimte-2);
 }
 
@@ -33,28 +52,50 @@
   @include stijl.body-vet;
 }
 
-.pct {
-  @include stijl.subkop;
+.pctWrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--ruimte-2);
   font-variant-numeric: tabular-nums;
 }
 
+.pct {
+  @include stijl.subkop;
+}
+
+.allowed {
+  @include stijl.klein;
+  color: var(--tekst-gedempt);
+}
+
 .bar {
-  height: 10px;
-  overflow: hidden;
+  position: relative;
+  height: 8px;
   border-radius: var(--vorm-pill);
   background: var(--achtergrond-spoor);
   border: 1px solid var(--lijn-standaard);
+}
 
-  span {
-    display: block;
-    height: 100%;
-    border-radius: var(--vorm-pill);
-  }
+.barFill {
+  display: block;
+  height: 100%;
+  border-radius: var(--vorm-pill);
+}
+
+.barTarget {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--tekst-hoofd);
+  opacity: 0.8;
 }
 
 .reset {
   @include stijl.klein;
-  margin-top: var(--ruimte-1);
+  margin-top: var(--ruimte-2);
   color: var(--tekst-vaag);
 }
 
@@ -70,21 +111,21 @@
   color: var(--status-negatief);
 }
 
-.bar .ok {
+.barFill.ok {
   background: var(--status-positief);
 }
 
-.bar .warn {
+.barFill.warn {
   background: var(--status-waarschuwing);
 }
 
-.bar .bad {
+.barFill.bad {
   background: var(--status-negatief);
 }
 
 .heading {
   @include stijl.label;
-  margin: 0 0 var(--ruimte-3);
+  margin: 0 0 var(--ruimte-2);
   color: var(--tekst-gedempt);
   text-transform: uppercase;
   letter-spacing: 0.04em;

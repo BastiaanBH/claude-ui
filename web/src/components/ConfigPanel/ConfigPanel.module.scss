@@ -8,6 +8,10 @@
 
 .scope {
   margin-bottom: var(--ruimte-4);
+  padding: var(--ruimte-3) var(--ruimte-4);
+  border: 1px solid var(--lijn-standaard);
+  border-radius: var(--vorm-lg);
+  background: var(--achtergrond-kaart-2);
 }
 
 .scopeTitle {
@@ -15,7 +19,7 @@
   display: flex;
   align-items: baseline;
   gap: var(--ruimte-2);
-  margin: 0 0 var(--ruimte-1);
+  margin: 0 0 var(--ruimte-2);
   font-weight: 600;
   color: var(--tekst-hoofd);
 }
@@ -53,16 +57,12 @@
 .add {
   display: flex;
   gap: var(--ruimte-2);
-  margin-top: var(--ruimte-2);
+  margin-top: var(--ruimte-3);
 
   input,
   select {
-    height: 32px;
-    padding: 0 var(--ruimte-3);
-    border: 1px solid var(--hoogte-2-rand);
-    border-radius: var(--vorm-sm);
-    background: var(--hoogte-2-vlak);
-    color: var(--tekst-hoofd);
+    @include stijl.invoer;
+    height: 34px;
     font-family: var(--font-mono);
     font-size: 12px;
   }
@@ -77,22 +77,30 @@
   width: 100%;
   height: 40vh;
   padding: var(--ruimte-3);
-  border: 1px solid var(--hoogte-2-rand);
-  border-radius: var(--vorm-sm);
-  background: var(--hoogte-2-vlak);
+  border: 1px solid var(--lijn-standaard);
+  border-radius: var(--vorm-md);
+  outline: none;
+  background: var(--hoogte-1-vlak);
   color: var(--tekst-hoofd);
   font-family: var(--font-mono);
   font-size: 12px;
   resize: vertical;
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  &:focus {
+    border-color: var(--accent-standaard);
+    box-shadow: 0 0 0 4px var(--accent-zacht);
+  }
 }
 
 .actions {
   display: flex;
   align-items: center;
   gap: var(--ruimte-2);
-  margin-top: var(--ruimte-2);
+  margin-top: var(--ruimte-3);
 }
 
 .error {
+  @include stijl.klein;
   color: var(--status-negatief);
 }

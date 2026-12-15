@@ -3,7 +3,7 @@ import { KeyboardEvent, useEffect, useState } from 'react';
 import { native } from '../../native';
 import { chooseFolder, PickerMode, send, setPicker, useStore } from '../../store';
 import Dialog from '../ui/Dialog';
-import { Icoonknop, Knop, Zoekveld } from '../ui/knoppen';
+import { Icoonknop, Knop, Zoekveld } from '../../vertex';
 import styles from './ProjectPicker.module.scss';
 
 const titles: Record<PickerMode, string> = { open: 'Project openen', new: 'Nieuwe chat', move: 'Chat verplaatsen' };

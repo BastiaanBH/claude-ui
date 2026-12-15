@@ -5,6 +5,7 @@ import type { Attachment } from '../../../../shared/protocol';
 import { native, NativeFile } from '../../native';
 import {
   addUserItem,
+  answerQuestion,
   clearConversation,
   clearQuote,
   clearTerminalHint,
@@ -16,13 +17,14 @@ import {
   refreshMcpAfterLogin,
   runShellCommand,
   send,
+  sendNow,
   setLastSent,
   setManageOpen,
   stop,
   useApp,
   useStore,
 } from '../../store';
-import { Chip, Knop } from '../ui/knoppen';
+import { Chip, Knop } from '../../vertex';
 import { jumpToQuote } from '../../quoteJump';
 import { loadModel, Recording, startRecording, transcribe } from '../../speech/dictation';
 import ImagePreview from '../ui/ImagePreview';
@@ -149,6 +151,8 @@ const Composer = () => {
   const pickerOpen = useApp((s) => s.picker !== null);
   const manageOpen = useApp((s) => s.manageOpen);
   const hasPermission = useStore((s) => s.permissions.length > 0);
+  const questions = useStore((s) => s.questions);
+  const hasQuestions = questions.length > 0;
   const commands = useStore((s) => s.manage?.commands);
   const hasManage = useStore((s) => s.manage !== null);
   const quote = useApp((s) => s.quote);
@@ -344,7 +348,7 @@ const Composer = () => {
     setText(text.slice(0, start) + value + text.slice(end));
   };
 
-  const submit = (event?: FormEvent) => {
+  const submit = (event?: FormEvent, forceNow = false) => {
     event?.preventDefault();
     if (!canSend) {
       return;
@@ -386,7 +390,16 @@ const Composer = () => {
     const quoted = quotes.map((q) => q.split('\n').map((line) => `> ${line}`).join('\n')).join('\n\n');
     const message = `${quoted ? `${quoted}\n\n` : ''}${text.trim() || 'Bekijk de bijlage(n).'}`;
     const payload = attachments.map(({ size: _s, preview: _p, ...a }) => a);
-    if (running || queue.length > 0) {
+    if (hasQuestions) {
+      for (const q of questions) {
+        answerQuestion(q.id, null, true);
+      }
+      send({ type: 'send', text: message, attachments: payload, force: true });
+      setLastSent({ text: message, attachments: payload });
+      addUserItem(message, payload);
+    } else if (forceNow && running) {
+      sendNow(message, payload);
+    } else if (running || queue.length > 0) {
       enqueue(message, payload);
     } else {
       send({ type: 'send', text: message, attachments: payload });
@@ -451,12 +464,20 @@ const Composer = () => {
       setText(promptSuggestion);
       return;
     }
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.altKey && !event.nativeEvent.isComposing) {
+      const mod = native?.platform === 'darwin' ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+      if (mod) {
+        submit(event, true);
+        return;
+      }
+      if (event.ctrlKey || event.metaKey) {
+        return;
+      }
       // In een codeblok is Enter een nieuwe regel; versturen kan weer na de afsluitende ```.
       if (inCodeBlock(text, event.currentTarget.selectionStart)) {
         return;
       }
-      submit(event);
+      submit(event, false);
     }
   };
 
@@ -623,8 +644,18 @@ const Composer = () => {
             ref={textareaRef}
             rows={1}
             aria-label="Bericht aan Claude"
-            title="Enter versturen, Shift+Enter nieuwe regel, Ctrl+V plakken, ! voor een shell-commando"
-            placeholder={!cwd ? 'Kies eerst een project' : promptSuggestion ? `${promptSuggestion}  ⇥ Tab` : 'Bericht…'}
+            title={`Enter versturen (in wachtrij als Claude bezig is), ${native?.platform === 'darwin' ? 'Cmd' : 'Ctrl'}+Enter direct versturen, Shift+Enter nieuwe regel, Ctrl+V plakken, ! voor een shell-commando`}
+            placeholder={
+              !cwd
+                ? 'Kies eerst een project'
+                : hasQuestions
+                  ? 'Of typ een bericht over deze vraag…'
+                  : running
+                    ? `In wachtrij (Enter) of direct versturen (${native?.platform === 'darwin' ? '⌘' : 'Ctrl'}+Enter)…`
+                    : promptSuggestion
+                      ? `${promptSuggestion}  ⇥ Tab`
+                      : 'Bericht…'
+            }
             value={text}
             disabled={!cwd || blocked}
             onChange={handleChange}
@@ -637,6 +668,35 @@ const Composer = () => {
             onPaste={handlePaste}
           />
           </div>
+        </div>
+        <div className={styles.actions}>
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            hidden
+            onChange={(event) => {
+              void addFiles(Array.from(event.target.files ?? []));
+              event.target.value = '';
+            }}
+          />
+          <button type="button" className={styles.kaleKnop} aria-label="Bestand toevoegen" title="Bestand toevoegen" disabled={!cwd} onClick={() => fileInputRef.current?.click()}>
+            <Plus size={16} />
+          </button>
+          <button
+            type="button"
+            className={[styles.kaleKnop, dictation === 'recording' && styles.recording].filter(Boolean).join(' ')}
+            aria-label={dictation === 'recording' ? 'Stoppen met dicteren' : 'Dicteren'}
+            title={dictation === 'recording' ? 'Stoppen en omzetten naar tekst' : 'Dicteren (spraak naar tekst)'}
+            disabled={dictation === 'working'}
+            onClick={() => void toggleDictation()}
+          >
+            {dictation === 'working' ? <Loader2 size={16} className={styles.spin} /> : dictation === 'recording' ? <Square size={14} /> : <Mic size={16} />}
+          </button>
+          {dictationStatus && <span className={styles.dictationStatus}>{dictationStatus}</span>}
+          <span className={styles.spacer} />
+          <ModeControl />
+          <ModelControls />
           {running && (
             <button type="button" className={styles.stopKnop} onClick={() => stop()} aria-label="Stoppen" title="Stoppen">
               <Square size={12} />
@@ -645,42 +705,13 @@ const Composer = () => {
           <button
             type="submit"
             className={styles.verstuurKnop}
-            aria-label={running ? 'In wachtrij zetten' : 'Versturen'}
-            title={running ? 'In wachtrij zetten' : 'Versturen'}
+            aria-label={running && !hasQuestions ? 'In wachtrij zetten' : 'Versturen'}
+            title={running && !hasQuestions ? `In wachtrij zetten (of ${native?.platform === 'darwin' ? 'Cmd' : 'Ctrl'}+Enter om direct te versturen)` : 'Versturen'}
             disabled={!canSend}
           >
-            {running ? <Clock size={15} /> : <ArrowUp size={15} />}
+            {running && !hasQuestions ? <Clock size={14} /> : <ArrowUp size={15} />}
           </button>
         </div>
-      </div>
-      <div className={styles.actions}>
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          hidden
-          onChange={(event) => {
-            void addFiles(Array.from(event.target.files ?? []));
-            event.target.value = '';
-          }}
-        />
-        <button type="button" className={styles.kaleKnop} aria-label="Bestand toevoegen" title="Bestand toevoegen" disabled={!cwd} onClick={() => fileInputRef.current?.click()}>
-          <Plus size={16} />
-        </button>
-        <button
-          type="button"
-          className={[styles.kaleKnop, dictation === 'recording' && styles.recording].filter(Boolean).join(' ')}
-          aria-label={dictation === 'recording' ? 'Stoppen met dicteren' : 'Dicteren'}
-          title={dictation === 'recording' ? 'Stoppen en omzetten naar tekst' : 'Dicteren (spraak naar tekst)'}
-          disabled={dictation === 'working'}
-          onClick={() => void toggleDictation()}
-        >
-          {dictation === 'working' ? <Loader2 size={16} className={styles.spin} /> : dictation === 'recording' ? <Square size={14} /> : <Mic size={16} />}
-        </button>
-        {dictationStatus && <span className={styles.dictationStatus}>{dictationStatus}</span>}
-        <span className={styles.spacer} />
-        <ModeControl />
-        <ModelControls />
       </div>
       {previewing?.preview && (
         <ImagePreview src={previewing.preview} name={previewing.name} onClose={() => setPreviewing(null)} />

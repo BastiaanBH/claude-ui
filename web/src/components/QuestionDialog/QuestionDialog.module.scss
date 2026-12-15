@@ -1,6 +1,39 @@
 @use '../../code' as code;
 @use '../../stijl';
 
+.card {
+  @include stijl.glas(true);
+  border-radius: var(--vorm-lg);
+  overflow: hidden;
+}
+
+.header {
+  @include stijl.body-vet;
+  display: flex;
+  align-items: center;
+  gap: var(--ruimte-2);
+  padding: var(--ruimte-3) var(--ruimte-4);
+  border-bottom: 1px solid var(--glas-rand);
+  background: color-mix(in srgb, var(--achtergrond-kaart-2) 60%, transparent);
+}
+
+.headerTitle {
+  color: var(--tekst-hoofd);
+}
+
+.body {
+  padding: var(--ruimte-4);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: var(--ruimte-2);
+  padding: var(--ruimte-3) var(--ruimte-4);
+  border-top: 1px solid var(--glas-rand);
+  background: color-mix(in srgb, var(--achtergrond-kaart-2) 60%, transparent);
+}
+
 .questions {
   display: flex;
   flex-direction: column;
@@ -26,6 +59,15 @@
 
 .questionText {
   flex: 1 1 auto;
+  min-width: 0;
+
+  p {
+    margin: 0 0 var(--ruimte-1);
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
 }
 
 .multi {
@@ -40,11 +82,15 @@
   gap: var(--ruimte-3);
   margin-bottom: var(--ruimte-2);
   padding: var(--ruimte-3) var(--ruimte-4);
-  border: 1px solid var(--hoogte-1-rand);
+  border: 1px solid var(--glas-rand);
   border-radius: var(--vorm-md);
-  background: var(--hoogte-1-vlak);
+  background: color-mix(in srgb, var(--hoogte-1-vlak) 68%, transparent);
   cursor: pointer;
-  transition: border-color 0.15s, background-color 0.15s;
+  transition: border-color 0.14s, background-color 0.14s;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
 
   &:hover {
     border-color: var(--accent-standaard);
@@ -53,8 +99,8 @@
   input[type='radio'],
   input[type='checkbox'] {
     flex: 0 0 auto;
-    width: 18px;
-    height: 18px;
+    width: 17px;
+    height: 17px;
     margin: 2px 0 0;
     accent-color: var(--accent-vlak);
   }
@@ -81,6 +127,14 @@
 .description {
   @include stijl.klein;
   color: var(--tekst-gedempt);
+
+  p {
+    margin: 0 0 var(--ruimte-1);
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
 }
 
 .preview {
@@ -92,27 +146,12 @@
 
 .other {
   @include stijl.klein;
-  height: 36px;
+  @include stijl.invoer;
   margin-top: var(--ruimte-1);
-  padding: 0 var(--ruimte-3);
-  border: 1px solid var(--lijn-standaard);
-  border-radius: var(--vorm-sm);
-  outline: none;
-  background: var(--hoogte-2-vlak);
-  color: var(--tekst-hoofd);
-  transition: border-color 0.15s, box-shadow 0.15s;
-
-  &::placeholder {
-    color: var(--tekst-vaag);
-  }
-
-  &:focus {
-    border-color: var(--accent-standaard);
-    box-shadow: 0 0 0 4px var(--accent-zacht);
-  }
 }
 
 .icon {
+  flex: 0 0 auto;
   color: var(--accent-standaard);
 }
 
@@ -127,6 +166,7 @@
 
   > span {
     margin-left: var(--ruimte-1);
+    font-variant-numeric: tabular-nums;
   }
 }
 

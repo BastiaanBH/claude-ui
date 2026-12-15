@@ -12,19 +12,16 @@
 }
 
 .notice {
+  @include stijl.glas(true);
   @include stijl.klein;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--ruimte-3);
   padding: var(--ruimte-2) var(--ruimte-2) var(--ruimte-2) var(--ruimte-4);
   border-radius: var(--vorm-lg);
-  background: var(--hoogte-3-vlak);
-  border: 1px solid var(--hoogte-3-rand);
-  box-shadow: var(--schaduw-hoogte-3);
   color: var(--tekst-hoofd);
 
   span {
     flex: 1 1 auto;
-    padding-top: 7px;
   }
 }

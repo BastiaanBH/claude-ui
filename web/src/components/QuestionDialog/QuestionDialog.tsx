@@ -1,14 +1,14 @@
-import { MessageCircleQuestion, MessageSquareText } from 'lucide-react';
+import { MessageCircleQuestion } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { answerQuestion, useStore } from '../../store';
-import { Chip, Knop } from '../ui/knoppen';
-import Dialog from '../ui/Dialog';
+import { answerQuestion, useTabState } from '../../store';
+import { Chip, Knop } from '../../vertex';
+import Markdown from '../Markdown/Markdown';
 import styles from './QuestionDialog.module.scss';
 
 const OTHER = '__other__';
 
-const QuestionDialog = () => {
-  const request = useStore((s) => s.questions[0]);
+const QuestionDialog = ({ tabId }: { tabId: number }) => {
+  const request = useTabState(tabId, (s) => s.questions[0]);
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [other, setOther] = useState<Record<string, string>>({});
   const [step, setStep] = useState(0);
@@ -63,103 +63,111 @@ const QuestionDialog = () => {
   };
 
   return (
-    <Dialog
-      scoped
-      title={
-        <>
-          <MessageCircleQuestion size={20} className={styles.icon} />
-          Claude heeft een vraag
-          {total > 1 && (
-            <span className={styles.progress}>
-              {request.questions.map((q, index) => (
-                <button
-                  key={q.question}
-                  type="button"
-                  className={[styles.step, index === step && styles.stepActive, answerFor(q.question) && styles.stepDone]
-                    .filter(Boolean)
-                    .join(' ')}
-                  onClick={() => setStep(index)}
-                  aria-label={`Vraag ${index + 1}: ${q.header}`}
-                  title={q.header}
-                />
-              ))}
-              <span>
-                {step + 1} van {total}
-              </span>
+    <section className={styles.card} aria-label="Claude heeft een vraag">
+      <div className={styles.header}>
+        <MessageCircleQuestion size={18} className={styles.icon} />
+        <span className={styles.headerTitle}>Claude heeft een vraag</span>
+        {total > 1 && (
+          <span className={styles.progress}>
+            {request.questions.map((q, index) => (
+              <button
+                key={q.question}
+                type="button"
+                className={[styles.step, index === step && styles.stepActive, answerFor(q.question) && styles.stepDone]
+                  .filter(Boolean)
+                  .join(' ')}
+                onClick={() => setStep(index)}
+                aria-label={`Vraag ${index + 1}: ${q.header}`}
+                title={q.header}
+              />
+            ))}
+            <span>
+              {step + 1} van {total}
             </span>
-          )}
-        </>
-      }
-      footer={
-        <>
-          <Knop variant="tertiair" maat="s" onClick={() => answerQuestion(request.id, null)}>
-            Overslaan
-          </Knop>
-          <Knop variant="tertiair" maat="s" icoon={<MessageSquareText size={14} />} onClick={() => answerQuestion(request.id, null, true)}>
-            Chat hierover
-          </Knop>
-          <span className={styles.spacer} />
-          {step > 0 && (
-            <Knop maat="s" onClick={() => setStep((s) => s - 1)}>
-              Vorige
-            </Knop>
-          )}
-          <Knop variant="primair" maat="s" onClick={next} disabled={!currentAnswered || (isLast && !complete)}>
-            {isLast ? 'Versturen' : 'Volgende'}
-          </Knop>
-        </>
-      }
-    >
-      <div className={styles.questions}>
-        {[current].map((q) => {
-          const chosen = selected[q.question] ?? [];
-          return (
-            <fieldset key={q.question} className={styles.question}>
-              <legend>
-                <Chip toon="accent">{q.header}</Chip>
-                <span className={styles.questionText}>{q.question}</span>
-                {q.multiSelect && <span className={styles.multi}>meerdere mogelijk</span>}
-              </legend>
-              {q.options.map((option, index) => (
-                <label key={option.label} className={chosen.includes(option.label) ? `${styles.option} ${styles.chosen}` : styles.option}>
+          </span>
+        )}
+      </div>
+
+      <div className={styles.body}>
+        <div className={styles.questions}>
+          {[current].map((q) => {
+            const chosen = selected[q.question] ?? [];
+            return (
+              <fieldset key={q.question} className={styles.question}>
+                <legend>
+                  <Chip toon="accent">{q.header}</Chip>
+                  <span className={styles.questionText}>
+                    <Markdown text={q.question} />
+                  </span>
+                  {q.multiSelect && <span className={styles.multi}>meerdere mogelijk</span>}
+                </legend>
+                {q.options.map((option) => (
+                  <label
+                    key={option.label}
+                    className={chosen.includes(option.label) ? `${styles.option} ${styles.chosen}` : styles.option}
+                    onClick={(event) => {
+                      if ((event.target as HTMLElement).closest('a')) {
+                        event.stopPropagation();
+                      }
+                    }}
+                  >
+                    <input
+                      type={q.multiSelect ? 'checkbox' : 'radio'}
+                      name={`${request.id}-${q.question}`}
+                      checked={chosen.includes(option.label)}
+                      onChange={() => toggle(q.question, option.label, q.multiSelect)}
+                    />
+                    <span className={styles.optionText}>
+                      <span className={styles.label}>{option.label}</span>
+                      {option.description && (
+                        <span className={styles.description}>
+                          <Markdown text={option.description} />
+                        </span>
+                      )}
+                      {option.preview && chosen.includes(option.label) && <pre className={styles.preview}>{option.preview}</pre>}
+                    </span>
+                  </label>
+                ))}
+                <label className={chosen.includes(OTHER) ? `${styles.option} ${styles.chosen}` : styles.option}>
                   <input
                     type={q.multiSelect ? 'checkbox' : 'radio'}
-                    name={q.question}
-                    checked={chosen.includes(option.label)}
-                    onChange={() => toggle(q.question, option.label, q.multiSelect)}
-                    autoFocus={index === 0}
+                    name={`${request.id}-${q.question}`}
+                    checked={chosen.includes(OTHER)}
+                    onChange={() => toggle(q.question, OTHER, q.multiSelect)}
                   />
                   <span className={styles.optionText}>
-                    <span className={styles.label}>{option.label}</span>
-                    {option.description && <span className={styles.description}>{option.description}</span>}
-                    {option.preview && chosen.includes(option.label) && <pre className={styles.preview}>{option.preview}</pre>}
+                    <span className={styles.label}>Anders</span>
+                    <input
+                      className={styles.other}
+                      placeholder="Typ je eigen antwoord"
+                      value={other[q.question] ?? ''}
+                      onFocus={() => !chosen.includes(OTHER) && toggle(q.question, OTHER, q.multiSelect)}
+                      onChange={(event) => setOther((o) => ({ ...o, [q.question]: event.target.value }))}
+                      onKeyDown={(event) => event.key === 'Enter' && next()}
+                    />
                   </span>
                 </label>
-              ))}
-              <label className={chosen.includes(OTHER) ? `${styles.option} ${styles.chosen}` : styles.option}>
-                <input
-                  type={q.multiSelect ? 'checkbox' : 'radio'}
-                  name={q.question}
-                  checked={chosen.includes(OTHER)}
-                  onChange={() => toggle(q.question, OTHER, q.multiSelect)}
-                />
-                <span className={styles.optionText}>
-                  <span className={styles.label}>Anders</span>
-                  <input
-                    className={styles.other}
-                    placeholder="Typ je eigen antwoord"
-                    value={other[q.question] ?? ''}
-                    onFocus={() => !chosen.includes(OTHER) && toggle(q.question, OTHER, q.multiSelect)}
-                    onChange={(event) => setOther((o) => ({ ...o, [q.question]: event.target.value }))}
-                    onKeyDown={(event) => event.key === 'Enter' && next()}
-                  />
-                </span>
-              </label>
-            </fieldset>
-          );
-        })}
+              </fieldset>
+            );
+          })}
+        </div>
       </div>
-    </Dialog>
+
+      <div className={styles.footer}>
+        <Knop variant="tertiair" maat="s" onClick={() => answerQuestion(request.id, null)}>
+          Overslaan
+        </Knop>
+        <span className={styles.spacer} />
+        {step > 0 && (
+          <Knop maat="s" onClick={() => setStep((s) => s - 1)}>
+            Vorige
+          </Knop>
+        )}
+        <Knop variant="primair" maat="s" onClick={next} disabled={!currentAnswered || (isLast && !complete)}>
+          {isLast ? 'Versturen' : 'Volgende'}
+        </Knop>
+      </div>
+    </section>
   );
 };
 

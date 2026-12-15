@@ -32,7 +32,7 @@ import {
 } from './projects.js';
 import { Conversation } from './conversation.js';
 import { pickerModels } from './providers/catalog.js';
-import { providerLimits } from './providers/limits.js';
+import { providerLimits, refreshAntigravityUsage } from './providers/limits.js';
 import { discoverAntigravityModels } from './providers/antigravity.js';
 import { blockProvider, providerStatuses, setProviderEnabled, unblockProvider } from './providers/status.js';
 import { lastLimits, setLastLimits } from './session.js';
@@ -284,6 +284,7 @@ const handleConnection = async (ws: WebSocket) => {
         }
         const sessionId = session?.sessionId ?? resumeId;
         if (!cwd || !sessionId) {
+          send({ type: 'subagent', toolUseId: event.toolUseId, items: [] });
           return;
         }
         for (const agentId of await listSubagents(sessionId, { dir: cwd })) {
@@ -297,7 +298,8 @@ const handleConnection = async (ws: WebSocket) => {
         return;
       }
       case 'usage': {
-        const report = await refreshUsage();
+        refreshAntigravityUsage();
+        const [report] = await Promise.all([refreshUsage(), refreshProviders()]);
         if (!report) {
           send({ type: 'error', message: 'Usage ophalen mislukt.' });
         }

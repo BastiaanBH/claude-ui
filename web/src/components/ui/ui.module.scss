@@ -23,14 +23,12 @@
 }
 
 .dialog {
+  @include stijl.glas(true);
   display: flex;
   flex-direction: column;
   width: min(600px, calc(100vw - 32px));
   max-height: 78vh;
-  background: var(--hoogte-4-vlak);
-  border: 1px solid var(--hoogte-4-rand);
   border-radius: var(--vorm-xl);
-  box-shadow: var(--schaduw-hoogte-4);
   overflow: hidden;
 }
 
@@ -39,9 +37,10 @@
   display: flex;
   align-items: center;
   gap: var(--ruimte-2);
-  min-height: 60px;
-  padding: var(--ruimte-3) var(--ruimte-4) var(--ruimte-3) var(--ruimte-6);
-  border-bottom: 1px solid var(--hoogte-4-rand);
+  min-height: 54px;
+  padding: var(--ruimte-2) var(--ruimte-3) var(--ruimte-2) var(--ruimte-5);
+  border-bottom: 1px solid var(--glas-rand);
+  background: color-mix(in srgb, var(--achtergrond-kaart-2) 60%, transparent);
 
   > svg {
     flex: 0 0 auto;
@@ -54,7 +53,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: var(--ruimte-5) var(--ruimte-6);
+  padding: var(--ruimte-4) var(--ruimte-5);
 }
 
 .dialogFooter {
@@ -62,8 +61,9 @@
   justify-content: flex-end;
   align-items: center;
   gap: var(--ruimte-2);
-  padding: var(--ruimte-4) var(--ruimte-6);
-  border-top: 1px solid var(--hoogte-4-rand);
+  padding: var(--ruimte-3) var(--ruimte-5);
+  border-top: 1px solid var(--glas-rand);
+  background: color-mix(in srgb, var(--achtergrond-kaart-2) 60%, transparent);
 }
 
 .dot {
@@ -83,15 +83,16 @@
   justify-content: center;
   gap: var(--ruimte-3);
   padding: var(--ruimte-6);
-  background: var(--achtergrond-pagina);
+  background: color-mix(in srgb, var(--achtergrond-pagina) 86%, transparent);
+  backdrop-filter: blur(18px);
   cursor: zoom-out;
 
   img {
     max-width: 100%;
     max-height: calc(100% - 56px);
-    border: 1px solid var(--hoogte-2-rand);
+    border: 1px solid var(--glas-rand);
     border-radius: var(--vorm-lg);
-    box-shadow: var(--schaduw-hoogte-3);
+    box-shadow: var(--schaduw-glas);
     cursor: default;
   }
 }

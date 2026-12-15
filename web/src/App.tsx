@@ -5,15 +5,13 @@ import { ChatArea } from './components/ChatView/ChatView';
 import Composer from './components/Composer/Composer';
 import ConfigPanel from './components/ConfigPanel/ConfigPanel';
 import ManagePanel from './components/ManagePanel/ManagePanel';
-import QuestionDialog from './components/QuestionDialog/QuestionDialog';
 import TerminalDialog from './components/TerminalDialog/TerminalDialog';
 import Notices from './components/Notices/Notices';
 import PermissionPopup from './components/PermissionPopup/PermissionPopup';
 import ProjectPicker from './components/ProjectPicker/ProjectPicker';
 import SessionSidebar from './components/SessionSidebar/SessionSidebar';
 import StatusBar from './components/StatusBar/StatusBar';
-import SubagentDialog from './components/SubagentDialog/SubagentDialog';
-import TasksPanel from './components/TasksPanel/TasksPanel';
+import { TasksDrawer } from './components/TasksPanel/TasksPanel';
 import SettingsPage from './components/SettingsPage/SettingsPage';
 import UsagePanel from './components/UsagePanel/UsagePanel';
 import TabBar from './components/TabBar/TabBar';
@@ -31,7 +29,7 @@ const App = () => {
   const settingsOpen = useStore((s) => s.settingsOpen);
   const configOpen = useStore((s) => s.configOpen);
   const sidebarOpen = useStore((s) => s.sidebarOpen);
-  const terminalDocked = useStore((s) => s.terminals.length > 0 && s.terminalMinimized);
+  const terminalDocked = useStore((s) => s.terminals.length > 0 && s.terminalMinimized && !s.terminalHidden);
   const dockSide = useStore((s) => s.dockSide);
   const hasPermission = useStore((s) => s.permissions.length > 0);
   const kerst = useApp((s) => s.kerst);
@@ -53,11 +51,10 @@ const App = () => {
           )}
           <UpdateMelding />
           <ChatArea />
-          <TasksPanel />
           <Composer />
           {hasPermission && <PermissionPopup />}
-          <QuestionDialog />
         </main>
+        <TasksDrawer />
         <TerminalDialog />
       </div>
       <StatusBar />
@@ -67,7 +64,6 @@ const App = () => {
       {usageOpen && <UsagePanel />}
       {authOpen && <AuthPanel />}
       {settingsOpen && <SettingsPage />}
-      <SubagentDialog />
       <Notices />
       {kerst && <Kerst />}
     </div>

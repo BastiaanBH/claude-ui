@@ -15,8 +15,8 @@
 .quoteButton {
   position: fixed;
   z-index: 45;
-  border-radius: var(--vorm-pill);
-  box-shadow: var(--schaduw-hoogte-3);
+  border-radius: var(--vorm-md);
+  box-shadow: var(--schaduw-glas);
 }
 
 .search {
@@ -42,9 +42,10 @@
 }
 
 .searchCount {
-  min-width: 80px;
+  min-width: 76px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  color: var(--tekst-vaag);
 }
 
 .searchButton {
@@ -79,25 +80,118 @@
   @include stijl.body;
   display: flex;
   flex-direction: column;
-  gap: var(--ruimte-3);
-  max-width: 1200px;
+  gap: var(--ruimte-4);
+  max-width: calc(var(--chat-max-breedte) + 2 * var(--ruimte-6));
   margin: 0 auto;
   padding: var(--ruimte-5) var(--ruimte-6) var(--ruimte-8);
 }
 
 .user {
+  @include stijl.glas;
   align-self: flex-end;
-  max-width: 85%;
+  max-width: 82%;
   margin-top: var(--ruimte-2);
   padding: var(--ruimte-3) var(--ruimte-4);
-  background: var(--app-vlak);
-  border: 1px solid var(--hoogte-1-rand);
-  border-radius: var(--vorm-lg) var(--vorm-lg) var(--ruimte-1) var(--vorm-lg);
-  box-shadow: var(--schaduw-hoogte-1);
+  border-radius: var(--vorm-lg);
 }
 
 .userText {
   overflow-wrap: anywhere;
+}
+
+.userTextCollapsed {
+  max-height: 220px;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, black 68%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 68%, transparent 100%);
+}
+
+.expandButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: var(--ruimte-2);
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--vorm-sm);
+  background: var(--achtergrond-vlak);
+  color: var(--tekst-gedempt);
+  font: 500 12px/18px var(--tekst-familie);
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+
+  &:hover {
+    background: var(--accent-zacht);
+    color: var(--accent-standaard);
+  }
+}
+
+.toolGroup {
+  min-width: 0;
+
+  &[open] .toolGroupChevron {
+    transform: rotate(90deg);
+  }
+}
+
+.toolGroupHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 24px;
+  padding: 2px 6px;
+  border-radius: var(--vorm-sm);
+  font: 400 12px/16px var(--tekst-familie);
+  color: var(--tekst-gedempt);
+  opacity: 0.78;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  transition: background-color 0.12s, opacity 0.12s;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &:hover {
+    background: var(--achtergrond-vlak);
+    opacity: 1;
+  }
+}
+
+.toolGroupChevron {
+  flex: 0 0 auto;
+  color: var(--tekst-vaag);
+  transition: transform 0.15s var(--ease);
+}
+
+.toolGroupIcon {
+  flex: 0 0 auto;
+  color: var(--tekst-vaag);
+}
+
+.toolGroupSummary {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.toolGroupCount {
+  flex: 0 0 auto;
+  color: var(--tekst-vaag);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.toolGroupBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ruimte-3);
+  margin-top: var(--ruimte-1);
+  padding-left: var(--ruimte-4);
 }
 
 .images {
@@ -109,7 +203,7 @@
   img {
     max-width: min(100%, 360px);
     max-height: 260px;
-    border: 1px solid var(--hoogte-1-rand);
+    border: 1px solid var(--glas-rand);
     border-radius: var(--vorm-md);
     cursor: zoom-in;
   }
@@ -124,6 +218,41 @@
 
 .assistant {
   min-width: 0;
+
+  &:hover .assistantActions {
+    opacity: 1;
+  }
+}
+
+.assistantActions {
+  display: flex;
+  margin-top: var(--ruimte-2);
+  opacity: 0;
+  transition: opacity 0.14s;
+
+  &:focus-within {
+    opacity: 1;
+  }
+}
+
+.copyButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--vorm-sm);
+  background: transparent;
+  color: var(--tekst-vaag);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.14s, color 0.14s;
+
+  &:hover {
+    background: var(--achtergrond-vlak);
+    color: var(--tekst-hoofd);
+  }
 }
 
 .streaming > div > :last-child::after {
@@ -131,7 +260,7 @@
   display: inline-block;
   width: 7px;
   height: 15px;
-  margin-left: 2px;
+  margin-left: 3px;
   vertical-align: -2px;
   border-radius: 2px;
   background: var(--accent-standaard);
@@ -156,9 +285,46 @@
 }
 
 .empty {
-  margin-top: 30vh;
+  @include stijl.glas;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ruimte-2);
+  margin-top: 24vh;
+  padding: var(--ruimte-5);
+  border-radius: var(--vorm-lg);
+}
+
+.emptyTitle {
+  @include stijl.subkop;
+  display: flex;
+  align-items: center;
+  gap: var(--ruimte-2);
+  color: var(--tekst-hoofd);
+
+  svg {
+    color: var(--accent-standaard);
+  }
+}
+
+.emptyPath {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--tekst-vaag);
+}
+
+.emptyHint {
+  @include stijl.klein;
   color: var(--tekst-gedempt);
-  text-align: center;
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 1px 6px;
+    border-radius: var(--vorm-sm);
+    background: var(--achtergrond-vlak);
+    color: var(--accent-standaard);
+  }
 }
 
 @keyframes blink {
@@ -180,6 +346,8 @@
   justify-content: flex-end;
   gap: var(--ruimte-1);
   margin-top: var(--ruimte-2);
+  padding-top: var(--ruimte-2);
+  border-top: 1px dashed var(--lijn-standaard);
   color: var(--tekst-vaag);
 
   > span {
@@ -189,5 +357,5 @@
 
 .dequeue {
   @include stijl.mini-knop;
-  padding: 6px;
+  padding: 5px;
 }

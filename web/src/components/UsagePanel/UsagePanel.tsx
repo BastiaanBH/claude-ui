@@ -1,24 +1,69 @@
 import { Gauge, RefreshCw } from 'lucide-react';
-import type { TokenCount } from '../../../../shared/protocol';
+import type { LimitWindow, TokenCount } from '../../../../shared/protocol';
 import { closeUsage, formatTokens, send, useApp, useStore } from '../../store';
+import { allowedPct, FIVE_HOURS, ONE_DAY, SEVEN_DAYS, timeLeft as formatTimeLeft, toneForPace, toneForPct, windowsOf } from '../StatusBar/StatusBar';
 import Dialog from '../ui/Dialog';
-import { Icoonknop } from '../ui/knoppen';
+import { Chip, Icoonknop } from '../../vertex';
 import styles from './UsagePanel.module.scss';
 
-const tone = (pct: number) => (pct >= 90 ? styles.bad : pct >= 70 ? styles.warn : styles.ok);
+const toneClass = (tone: ReturnType<typeof toneForPct>) => (tone === 'ok' ? styles.ok : tone === 'warn' ? styles.warn : styles.bad);
 
-const timeLeft = (resetsAt?: number) => {
-  if (!resetsAt) {
-    return '';
+const durationForClaudeLabel = (label: string): number | null => {
+  const lower = label.toLowerCase();
+  if (lower.includes('session') || lower.includes('5')) {
+    return FIVE_HOURS;
   }
-  const secs = resetsAt - Date.now() / 1000;
-  if (secs <= 0) {
-    return '';
+  if (lower.includes('week') || lower.includes('7')) {
+    return SEVEN_DAYS;
   }
-  const d = Math.floor(secs / 86400);
-  const h = Math.floor((secs % 86400) / 3600);
-  const m = Math.floor((secs % 3600) / 60);
-  return d > 0 ? `nog ${d}d ${h}u` : h > 0 ? `nog ${h}u ${m}m` : `nog ${m}m`;
+  if (lower.includes('day') || lower.includes('dag')) {
+    return ONE_DAY;
+  }
+  return null;
+};
+
+const WindowCard = ({
+  label,
+  percentage,
+  resetsAt,
+  resetsText,
+  duration,
+  now,
+}: {
+  label: string;
+  percentage: number;
+  resetsAt?: number;
+  resetsText?: string;
+  duration: number | null;
+  now: number;
+}) => {
+  const used = Math.min(100, Math.max(0, percentage));
+  const allowed = duration && resetsAt ? allowedPct({ percentage: used, resetsAt } as LimitWindow, duration, now) : null;
+  const tone = allowed !== null ? toneForPace(used, allowed) : toneForPct(used);
+  const cls = toneClass(tone);
+  const left = resetsAt && resetsAt > now ? formatTimeLeft(resetsAt - now) : '';
+
+  return (
+    <li>
+      <div className={styles.row}>
+        <span className={styles.label}>{label}</span>
+        <span className={styles.pctWrap}>
+          <span className={`${styles.pct} ${cls}`}>{used}%</span>
+          {allowed !== null && <span className={styles.allowed}>mocht {allowed}%</span>}
+        </span>
+      </div>
+      <div className={styles.bar}>
+        <span className={`${styles.barFill} ${cls}`} style={{ width: `${used}%` }} />
+        {allowed !== null && <span className={styles.barTarget} style={{ left: `${allowed}%` }} title={`Mocht ${allowed}% verbruikt hebben`} />}
+      </div>
+      {(resetsText || left) && (
+        <div className={styles.reset}>
+          {resetsText ? `reset ${resetsText}` : 'reset'}
+          {left && ` · nog ${left}`}
+        </div>
+      )}
+    </li>
+  );
 };
 
 const TokenList = ({ title, items, max }: { title: string; items: TokenCount[]; max: number }) =>
@@ -63,6 +108,43 @@ const ContextCosts = () => {
 
 const UsagePanel = () => {
   const report = useApp((s) => s.usageReport);
+  const limits = useStore((s) => s.limits);
+  const providers = useStore((s) => s.providers);
+  const providerLimits = useStore((s) => s.providerLimits);
+  const now = Date.now() / 1000;
+
+  const isEnabled = (id: string) => {
+    const p = providers.find((x) => x.id === id);
+    return Boolean(p?.installed && p?.enabled);
+  };
+
+  const otherProviders: Array<{ name: string; windows: ReturnType<typeof windowsOf> }> = [];
+  if (isEnabled('antigravity')) {
+    for (const group of providerLimits.antigravityGroups ?? []) {
+      const w = windowsOf(group.limits);
+      if (w.length > 0) {
+        otherProviders.push({
+          name: group.family === 'gemini' ? 'Antigravity · Gemini' : 'Antigravity · Claude',
+          windows: w,
+        });
+      }
+    }
+  }
+  if (isEnabled('openai')) {
+    const w = windowsOf(providerLimits.openai ?? {});
+    if (w.length > 0) {
+      otherProviders.push({ name: 'Codex (OpenAI)', windows: w });
+    }
+  }
+  if (isEnabled('gemini')) {
+    const w = windowsOf(providerLimits.gemini ?? {});
+    if (w.length > 0) {
+      otherProviders.push({ name: 'Gemini CLI', windows: w });
+    }
+  }
+
+  const inactiveProviders = providers.filter((p) => p.id !== 'claude' && p.installed && !p.enabled);
+  const claudeFallback = windowsOf(limits);
 
   return (
     <Dialog
@@ -80,30 +162,69 @@ const UsagePanel = () => {
         </>
       }
     >
-      {!report && <p className={styles.empty}>Laden…</p>}
+      <h3 className={styles.heading}>Claude</h3>
+      {!report && claudeFallback.length === 0 && <p className={styles.empty}>Laden…</p>}
       {report && (
-        <>
+        <ul className={styles.windows}>
+          {report.windows.map((w) => (
+            <WindowCard
+              key={w.label}
+              label={w.label}
+              percentage={w.percentage}
+              resetsAt={w.resetsAt}
+              resetsText={w.resets}
+              duration={durationForClaudeLabel(w.label)}
+              now={now}
+            />
+          ))}
+        </ul>
+      )}
+      {!report && claudeFallback.length > 0 && (
+        <ul className={styles.windows}>
+          {claudeFallback.map((w) => (
+            <WindowCard
+              key={w.label}
+              label={w.longLabel}
+              percentage={w.window.percentage}
+              resetsAt={w.window.resetsAt}
+              duration={w.duration}
+              now={now}
+            />
+          ))}
+        </ul>
+      )}
+
+      {otherProviders.map((provider) => (
+        <div key={provider.name} className={styles.providerBlock}>
+          <h3 className={styles.heading}>{provider.name}</h3>
           <ul className={styles.windows}>
-            {report.windows.map((w) => (
-              <li key={w.label}>
-                <div className={styles.row}>
-                  <span className={styles.label}>{w.label}</span>
-                  <span className={`${styles.pct} ${tone(w.percentage)}`}>{w.percentage}%</span>
-                </div>
-                <div className={styles.bar}>
-                  <span className={tone(w.percentage)} style={{ width: `${Math.min(100, w.percentage)}%` }} />
-                </div>
-                {w.resets && (
-                  <div className={styles.reset}>
-                    reset {w.resets}
-                    {timeLeft(w.resetsAt) && ` · ${timeLeft(w.resetsAt)}`}
-                  </div>
-                )}
-              </li>
+            {provider.windows.map((w) => (
+              <WindowCard
+                key={w.label}
+                label={w.longLabel}
+                percentage={w.window.percentage}
+                resetsAt={w.window.resetsAt}
+                duration={w.duration}
+                now={now}
+              />
             ))}
           </ul>
+        </div>
+      ))}
 
-          {report.sections.length > 0 && <h3 className={styles.heading}>Waar gaat je usage heen?</h3>}
+      {inactiveProviders.length > 0 && (
+        <div className={styles.inactive}>
+          {inactiveProviders.map((p) => (
+            <Chip key={p.id} toon="neutraal" titel={p.reason}>
+              {p.label}: uitgeschakeld
+            </Chip>
+          ))}
+        </div>
+      )}
+
+      {report && (
+        <>
+          {report.sections.length > 0 && <h3 className={`${styles.heading} ${styles.contextHeading}`}>Waar gaat je Claude-usage heen?</h3>}
           {report.sections.map((section) => (
             <section key={section.title} className={styles.section}>
               <h4 className={styles.sectionTitle}>{section.title}</h4>

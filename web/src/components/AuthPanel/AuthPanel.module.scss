@@ -1,13 +1,8 @@
 @use '../../stijl';
 
 .input {
-  height: 32px;
+  @include stijl.invoer;
   min-width: 0;
-  padding: 0 var(--ruimte-3);
-  border: 1px solid var(--hoogte-2-rand);
-  border-radius: var(--vorm-sm);
-  background: var(--hoogte-2-vlak);
-  color: var(--tekst-hoofd);
   font: inherit;
 }
 
@@ -15,7 +10,7 @@
   display: flex;
   justify-content: flex-end;
   gap: var(--ruimte-2);
-  margin-top: var(--ruimte-3);
+  margin-top: var(--ruimte-4);
 }
 
 .status {
@@ -59,8 +54,12 @@
   @include stijl.klein;
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: var(--ruimte-1) var(--ruimte-4);
+  gap: var(--ruimte-2) var(--ruimte-4);
   margin: 0;
+  padding: var(--ruimte-3) var(--ruimte-4);
+  border: 1px solid var(--lijn-standaard);
+  border-radius: var(--vorm-lg);
+  background: var(--achtergrond-kaart-2);
 
   dt {
     color: var(--tekst-gedempt);

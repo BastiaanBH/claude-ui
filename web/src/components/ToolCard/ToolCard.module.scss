@@ -1,15 +1,27 @@
 @use '../../code' as code;
 @use '../../stijl';
 
-// Ingeklapt alleen een regel; uitgeklapt een plat vlak zoals het invoerveld (dunne lijn, geen schaduw).
 .card {
   min-width: 0;
   border: 1px solid transparent;
-  border-radius: 14px;
+  border-radius: var(--vorm-md);
+  background: transparent;
+  transition: border-color 0.14s, background-color 0.14s;
+
+  /* Opeenvolgende tool-calls dicht op elkaar als rustige log-regels i.p.v. losse blokken. */
+  & + .card {
+    margin-top: -10px;
+  }
 
   &[open] {
-    border-color: var(--lijn-standaard);
-    background: var(--app-invoer);
+    margin-top: 0;
+    border-color: var(--glas-rand);
+    border-radius: var(--vorm-md);
+    background: var(--glas-vlak);
+
+    & + .card {
+      margin-top: 0;
+    }
   }
 
   &[open] .chevron {
@@ -17,23 +29,28 @@
   }
 
   &[open] > .header {
-    border-radius: 13px 13px 0 0;
+    border-radius: var(--vorm-md) var(--vorm-md) 0 0;
+    background: color-mix(in srgb, var(--achtergrond-kaart-2) 55%, transparent);
+    color: var(--tekst-hoofd);
+    opacity: 1;
   }
 }
 
 .header {
-  @include stijl.klein;
   display: flex;
   align-items: center;
-  gap: var(--ruimte-2);
+  gap: 6px;
   min-width: 0;
-  min-height: 32px;
-  padding: var(--ruimte-1) var(--ruimte-3);
-  border-radius: 13px;
+  min-height: 24px;
+  padding: 2px 6px;
+  border-radius: var(--vorm-sm);
+  font: 400 12px/16px var(--tekst-familie);
   color: var(--tekst-gedempt);
+  opacity: 0.78;
   cursor: pointer;
   list-style: none;
   user-select: none;
+  transition: background-color 0.12s, opacity 0.12s;
 
   &::-webkit-details-marker {
     display: none;
@@ -41,6 +58,7 @@
 
   &:hover {
     background: var(--achtergrond-vlak);
+    opacity: 1;
   }
 
   /* Alleen de samenvatting krimpt (met ...); chips en status blijven volledig zichtbaar. */
@@ -52,7 +70,7 @@
 .chevron {
   flex: 0 0 auto;
   color: var(--tekst-vaag);
-  transition: transform 0.15s;
+  transition: transform 0.15s var(--ease);
 }
 
 .icon {
@@ -63,63 +81,8 @@
 
 .name {
   flex: 0 0 auto;
-  font-weight: 600;
-  color: var(--tekst-hoofd);
-}
-
-// Samengevoegde toolaanroepen (issue #32): één kale regel die de losse kaarten uitklapt.
-.group {
-  min-width: 0;
-
-  &[open] > .groupHeader .chevron {
-    transform: rotate(90deg);
-  }
-}
-
-.groupHeader {
-  @include stijl.klein;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ruimte-2);
-  max-width: 100%;
-  min-height: 28px;
-  padding: 0 var(--ruimte-2) 0 var(--ruimte-3);
-  border-radius: var(--vorm-sm);
+  font-weight: 500;
   color: var(--tekst-gedempt);
-  cursor: pointer;
-  list-style: none;
-  user-select: none;
-
-  &::-webkit-details-marker {
-    display: none;
-  }
-
-  &:hover {
-    background: var(--achtergrond-vlak);
-    color: var(--tekst-hoofd);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--accent-standaard);
-    outline-offset: 1px;
-  }
-}
-
-.groupSummary {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.groupBody {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ruimte-1);
-  margin-top: var(--ruimte-1);
-  padding-left: var(--ruimte-3);
-  border-left: 1px solid var(--lijn-standaard);
-  margin-left: var(--ruimte-4);
 }
 
 .summary {
@@ -128,16 +91,17 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--tekst-gedempt);
+  color: var(--tekst-vaag);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .body {
   display: flex;
   flex-direction: column;
   gap: var(--ruimte-2);
-  padding: var(--ruimte-2) var(--ruimte-3) var(--ruimte-3);
+  padding: var(--ruimte-3);
+  border-top: 1px solid var(--glas-rand);
 }
 
 .code {
@@ -182,6 +146,8 @@
   @include stijl.label;
   flex: 0 0 auto;
   color: var(--tekst-vaag);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
 .activity {
@@ -241,8 +207,8 @@
   flex-direction: column;
   gap: 2px;
   padding: var(--ruimte-2) var(--ruimte-3);
-  border: 1px solid var(--lijn-standaard);
   border-radius: var(--vorm-md);
+  background: var(--accent-zacht);
   color: var(--tekst-hoofd);
 }
 

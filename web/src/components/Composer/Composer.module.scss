@@ -2,21 +2,20 @@
 
 .wrapper {
   flex: 0 0 auto;
-  padding: 0 var(--ruimte-6) var(--ruimte-2);
+  padding: 0 var(--ruimte-6) var(--ruimte-3);
 }
 
 .box {
+  @include stijl.glas(true);
   position: relative;
-  // Zelfde breedte als de tekst van het gesprek (ChatView .inner: 1200px min de zijmarges).
-  max-width: calc(1200px - 2 * var(--ruimte-6));
+  max-width: var(--chat-max-breedte);
   margin: 0 auto;
-  background: var(--app-invoer);
-  border: 1px solid var(--lijn-standaard);
-  border-radius: 14px;
-  transition: border-color 0.15s;
+  border-radius: var(--vorm-lg);
+  transition: border-color 0.14s, box-shadow 0.14s;
 
   &:focus-within {
-    border-color: var(--tekst-vaag);
+    border-color: color-mix(in srgb, var(--accent-standaard) 65%, var(--glas-rand));
+    box-shadow: 0 0 0 3px var(--accent-zacht), var(--schaduw-glas), inset 0 1px 0 var(--glas-glans);
   }
 
   textarea {
@@ -52,13 +51,13 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--ruimte-1);
-  padding: var(--ruimte-3) var(--ruimte-4) 0;
+  padding: var(--ruimte-2) var(--ruimte-3) 0;
 
   img {
     width: 16px;
     height: 16px;
     object-fit: cover;
-    border-radius: 4px;
+    border-radius: var(--vorm-sm);
   }
 }
 
@@ -80,7 +79,7 @@
 .miniKnop {
   @include stijl.mini-knop;
   padding: 2px;
-  margin-right: -6px;
+  margin-right: -4px;
 
   &:hover {
     color: var(--status-negatief);
@@ -105,7 +104,7 @@
 }
 
 .mdCode {
-  border-radius: 4px;
+  border-radius: var(--vorm-sm);
   background: var(--achtergrond-vlak);
   color: var(--accent-standaard);
 }
@@ -115,7 +114,7 @@
 }
 
 .mdBlok {
-  border-radius: 4px;
+  border-radius: var(--vorm-sm);
   background: var(--achtergrond-vlak);
   color: var(--accent-standaard);
   box-decoration-break: clone;
@@ -126,7 +125,15 @@
   display: flex;
   align-items: flex-end;
   gap: var(--ruimte-2);
-  padding: 10px 10px 10px var(--ruimte-4);
+  padding: var(--ruimte-3) var(--ruimte-4) var(--ruimte-2);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ruimte-1);
+  padding: var(--ruimte-1) var(--ruimte-2) var(--ruimte-2);
+  border-top: 1px solid var(--glas-rand);
 }
 
 .verstuurKnop,
@@ -135,44 +142,45 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  margin: -2px 0;
+  width: 30px;
+  height: 30px;
+  margin-left: var(--ruimte-1);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--vorm-md);
   cursor: pointer;
+  transition: filter 0.14s, background-color 0.14s, transform 0.1s;
+
+  &:active {
+    transform: scale(0.95);
+  }
 }
 
 .verstuurKnop {
-  background: var(--accent-standaard);
+  background: var(--accent-vlak);
   color: var(--tekst-op-accent);
+  box-shadow: var(--schaduw-accent), inset 0 1px 0 rgb(255 255 255 / 0.2);
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
 
   &:disabled {
     background: var(--achtergrond-vlak);
     color: var(--tekst-vaag);
+    box-shadow: none;
     cursor: default;
+    transform: none;
   }
 }
 
 .stopKnop {
-  background: var(--achtergrond-vlak);
+  background: var(--status-negatief-zacht);
   color: var(--status-negatief);
 
   &:hover {
     background: var(--status-negatief);
     color: var(--tekst-op-accent);
   }
-}
-
-// Onder het invoerveld, zonder achtergrond: alleen icoontjes en tekst, zoals in claude.ai.
-.actions {
-  display: flex;
-  align-items: center;
-  gap: var(--ruimte-1);
-  // Zelfde breedte als de tekst van het gesprek (ChatView .inner: 1200px min de zijmarges).
-  max-width: calc(1200px - 2 * var(--ruimte-6));
-  margin: var(--ruimte-1) auto 0;
-  padding: 0 var(--ruimte-1);
 }
 
 .kaleKnop {
@@ -186,6 +194,7 @@
   background: transparent;
   color: var(--tekst-gedempt);
   cursor: pointer;
+  transition: background-color 0.14s, color 0.14s;
 
   &:hover:not(:disabled) {
     background: var(--achtergrond-vlak);
@@ -238,10 +247,14 @@
     width: 100%;
     padding: var(--ruimte-2) var(--ruimte-3);
     border: 0;
-    border-radius: var(--vorm-sm);
+    border-radius: var(--vorm-md);
     background: transparent;
     text-align: left;
     cursor: pointer;
+
+    &:hover {
+      background: var(--achtergrond-vlak);
+    }
   }
 }
 
@@ -268,12 +281,12 @@
 .shellMode,
 .shellMode:focus-within {
   border-color: var(--status-waarschuwing);
-  box-shadow: 0 0 0 4px var(--status-waarschuwing-zacht), var(--schaduw-hoogte-2);
+  box-shadow: 0 0 0 3px var(--status-waarschuwing-zacht), var(--schaduw-glas);
 
   textarea,
   .spiegel {
     font-family: var(--font-mono);
-    font-size: 14px;
+    font-size: 13.5px;
   }
 }
 
@@ -283,9 +296,10 @@
   display: flex;
   align-items: center;
   gap: var(--ruimte-2);
-  max-width: 1200px;
+  max-width: var(--chat-max-breedte);
   margin: 0 auto var(--ruimte-2);
-  padding: var(--ruimte-1) var(--ruimte-2) var(--ruimte-1) var(--ruimte-4);
+  padding: var(--ruimte-1) var(--ruimte-2) var(--ruimte-1) var(--ruimte-3);
+  border-radius: var(--vorm-md);
   color: var(--tekst-gedempt);
 
   > span {
@@ -333,7 +347,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--ruimte-2);
-  padding: var(--ruimte-3) var(--ruimte-4) 0;
+  padding: var(--ruimte-2) var(--ruimte-3) 0;
 }
 
 .quoteCard {

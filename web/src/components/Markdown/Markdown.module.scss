@@ -38,14 +38,21 @@
   h2,
   h3,
   h4 {
-    @include stijl.body-vet;
     margin: var(--ruimte-5) 0 var(--ruimte-2);
     color: var(--tekst-hoofd);
   }
 
-  h1,
+  h1 {
+    @include stijl.kop;
+  }
+
   h2 {
     @include stijl.subkop;
+  }
+
+  h3,
+  h4 {
+    @include stijl.body-vet;
   }
 
   strong {
@@ -58,6 +65,7 @@
 
   blockquote {
     padding: var(--ruimte-2) var(--ruimte-3);
+    border: 1px solid var(--lijn-standaard);
     border-radius: var(--vorm-md);
     background: var(--achtergrond-vlak);
     color: var(--tekst-gedempt);
@@ -69,6 +77,9 @@
     border-spacing: 0;
     display: block;
     overflow-x: auto;
+    border: 1px solid var(--lijn-standaard);
+    border-radius: var(--vorm-md);
+    background: var(--app-vlak);
   }
 
   th,
@@ -78,10 +89,14 @@
     text-align: left;
   }
 
+  tr:last-child td {
+    border-bottom: 0;
+  }
+
   th {
     @include stijl.label;
+    background: var(--achtergrond-kaart-2);
     color: var(--tekst-gedempt);
-    border-bottom-color: var(--hoogte-2-rand);
   }
 
   a {
@@ -95,37 +110,68 @@
   }
 
   hr {
-    margin: var(--ruimte-4) 0;
+    margin: var(--ruimte-5) 0;
     border: 0;
     border-top: 1px solid var(--lijn-standaard);
   }
 }
 
 .codeBlock {
-  position: relative;
   margin: 0 0 var(--ruimte-3);
+  border: 1px solid var(--lijn-standaard);
+  border-radius: var(--vorm-md);
+  background: var(--app-vlak);
+  overflow: hidden;
 
   pre {
-    @include code.block(var(--app-vlak));
-    padding-right: 48px;
-  }
-
-  &:hover .codeActions {
-    opacity: 1;
+    @include code.block(transparent);
+    border: 0;
+    border-radius: 0;
   }
 }
 
-.codeActions {
-  position: absolute;
-  top: var(--ruimte-2);
-  right: var(--ruimte-2);
+.codeHeader {
   display: flex;
-  gap: var(--ruimte-1);
-  opacity: 0;
-  transition: opacity 0.15s;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ruimte-2);
+  height: 30px;
+  padding: 0 var(--ruimte-2) 0 var(--ruimte-3);
+  border-bottom: 1px solid var(--lijn-standaard);
+  background: var(--achtergrond-kaart-2);
+}
 
-  &:focus-within {
-    opacity: 1;
+.codeLang {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--tekst-vaag);
+  text-transform: lowercase;
+}
+
+.codeActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.codeAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--vorm-sm);
+  background: transparent;
+  color: var(--tekst-gedempt);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+
+  &:hover {
+    background: var(--achtergrond-vlak);
+    color: var(--tekst-hoofd);
   }
 }
 
@@ -139,7 +185,7 @@
 
 .commandIcon {
   margin-right: 4px;
-  vertical-align: 0;
+  vertical-align: -1px;
   opacity: 0.7;
 }
 
@@ -158,7 +204,7 @@
   img {
     max-width: min(100%, 520px);
     max-height: 360px;
-    border: 1px solid var(--hoogte-1-rand);
+    border: 1px solid var(--lijn-standaard);
     border-radius: var(--vorm-md);
     cursor: zoom-in;
   }
