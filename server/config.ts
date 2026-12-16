@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import type { ConfigInfo, ScopeSettings } from '../shared/protocol.js';
+import type { ConfigInfo, Mode, ScopeSettings } from '../shared/protocol.js';
 
 type Scope = ScopeSettings['scope'];
 type RuleList = 'allow' | 'ask' | 'deny';
@@ -44,6 +44,21 @@ const hooksOf = (settings: Record<string, any>) =>
       })),
     ),
   );
+
+const VALID_MODES = new Set<Mode>(['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions', 'dontAsk']);
+
+/** Leest permissions.defaultMode uit de Claude Code-settings (local > project > user) voor providers die niet via de Claude SDK lopen. */
+export const defaultPermissionMode = async (cwd: string): Promise<Mode | null> => {
+  let mode: Mode | null = null;
+  for (const { path: file } of settingsPaths(cwd)) {
+    const settings = await readJson(file).catch((): Record<string, any> => ({}));
+    const candidate = settings.permissions?.defaultMode;
+    if (typeof candidate === 'string' && VALID_MODES.has(candidate as Mode)) {
+      mode = candidate as Mode;
+    }
+  }
+  return mode;
+};
 
 export const readConfig = async (cwd: string): Promise<ConfigInfo> => {
   const memory = await Promise.all(

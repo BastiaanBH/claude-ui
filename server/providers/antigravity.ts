@@ -97,7 +97,13 @@ export class AntigravitySession extends ExternalSession {
       }
     };
 
-    const mode = run.mode === 'bypassPermissions' ? ['--dangerously-skip-permissions'] : run.mode === 'auto' || run.mode === 'dontAsk' ? ['--mode', 'auto'] : run.mode === 'acceptEdits' ? ['--mode', 'accept-edits'] : ['--mode', 'plan'];
+    // Headless (`-p`) kan agy niet om toestemming vragen: in `--mode auto` weigert hij MCP-tools en paden buiten de repo.
+    const mode =
+      run.mode === 'bypassPermissions' || run.mode === 'auto' || run.mode === 'dontAsk'
+        ? ['--dangerously-skip-permissions']
+        : run.mode === 'acceptEdits'
+          ? ['--mode', 'accept-edits']
+          : ['--mode', 'plan'];
     const result = await this.exec(
       'agy',
       [
@@ -119,7 +125,7 @@ export class AntigravitySession extends ExternalSession {
         // Headless kan agy niet om toestemming vragen: een geweigerde actie staat alleen op stderr en de beurt gaat stil door.
         onStderr: (text) => {
           for (const line of text.split('\n').filter((l) => DENIED.test(l))) {
-            this.send({ type: 'notice', message: `Antigravity mocht dit niet: ${line.trim()}. Buiten de projectmap of bij gevoelige paden vraagt agy toestemming, en die kan de app niet geven. Kies "Alles toestaan" of doe deze stap zelf in een terminal.` });
+            this.send({ type: 'notice', message: `Antigravity mocht dit niet: ${line.trim()}. Buiten de projectmap, bij MCP-tools of bij gevoelige paden vraagt agy toestemming, en die kan de app niet geven. Kies "Auto" of "Alles toestaan" of doe deze stap zelf in een terminal.` });
           }
         },
         onLine: (line) => {

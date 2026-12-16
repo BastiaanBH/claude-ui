@@ -1,5 +1,6 @@
 import type { Attachment, Effort, Mode, ProviderId, ServerEvent, Settings } from '../shared/protocol.js';
 import { AUTO_MODEL } from '../shared/protocol.js';
+import { defaultPermissionMode } from './config.js';
 import { PROVIDER_LABELS, modelOf, providerOf } from './providers/catalog.js';
 import { AntigravitySession } from './providers/antigravity.js';
 import { CodexSession } from './providers/codex.js';
@@ -99,9 +100,10 @@ export class Conversation {
     for (const id of exclude) {
       available.delete(id);
     }
+    const mode = this.settings.mode ?? (await defaultPermissionMode(this.cwd));
     return chooseRoute({
-      task: classify(text, attachments, this.settings.mode),
-      mode: this.settings.mode,
+      task: classify(text, attachments, mode),
+      mode,
       hasImages: attachments.some((a) => a.kind === 'image'),
       available,
       limits: limitsRecord(claudeLimits(), others),
@@ -182,7 +184,8 @@ export class Conversation {
       this.externalRunning = true;
       this.send({ type: 'running', running: true });
       const session = (this.externals[provider] ??= provider === 'openai' ? new CodexSession(this.tap) : provider === 'antigravity' ? new AntigravitySession(this.tap) : new GeminiSession(this.tap));
-      const result = await session.run({ cwd: this.cwd, model: candidate.model, effort, mode: this.settings.mode, prompt: text, attachments });
+      const mode = this.settings.mode ?? (await defaultPermissionMode(this.cwd));
+      const result = await session.run({ cwd: this.cwd, model: candidate.model, effort, mode, prompt: text, attachments });
       this.externalRunning = false;
       if (result.ok) {
         if (this.settings.model !== AUTO_MODEL) {
