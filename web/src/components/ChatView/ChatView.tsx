@@ -225,6 +225,7 @@ const ChatView = ({ tabId, active }: { tabId: number; active: boolean }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  const lastClientHeight = useRef(0);
   const last = items[items.length - 1];
   const entries = useMemo(
     () => groupItems(items, running, new Set(permissions.map((p) => p.id))),
@@ -244,9 +245,11 @@ const ChatView = ({ tabId, active }: { tabId: number; active: boolean }) => {
     if (!el) {
       return undefined;
     }
+    lastClientHeight.current = el.clientHeight;
     // Ook de inhoud volgen: afbeeldingen, codekleuring en dergelijke maken berichten pas na het tekenen hoger,
     // en dan moet een chat die onderaan stond daar blijven.
     const observer = new ResizeObserver(() => {
+      lastClientHeight.current = el.clientHeight;
       if (stick.current) {
         el.scrollTop = el.scrollHeight;
       }
@@ -260,9 +263,19 @@ const ChatView = ({ tabId, active }: { tabId: number; active: boolean }) => {
 
   const handleScroll = () => {
     const el = scrollRef.current;
-    if (el) {
-      stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    if (!el) {
+      return;
     }
+    // Als het venster zelf van hoogte veranderde (bv. de composer groeit tijdens het typen),
+    // mag de bijbehorende scroll-event `stick` niet loslaten.
+    if (el.clientHeight !== lastClientHeight.current) {
+      lastClientHeight.current = el.clientHeight;
+      if (stick.current) {
+        el.scrollTop = el.scrollHeight;
+      }
+      return;
+    }
+    stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
   };
 
   return (

@@ -69,8 +69,9 @@ export type QuestionOption = { label: string; description: string; preview?: str
 export type Question = { question: string; header: string; options: QuestionOption[]; multiSelect: boolean };
 export type Thema = 'systeem' | 'licht' | 'donker';
 export type UiSettings = { opacity: number; sidebarOpen: boolean; sidebarWidth: number; dockWidth: number; dockSide: 'left' | 'right'; thema: Thema; meldingen: boolean; accent: string | null; speechLanguage: 'nl' | 'en' | 'auto'; speechModel: 'base' | 'small' | 'turbo'; promptSuggestions: boolean; geluid: boolean; kerst: boolean; shortcuts: Record<string, string> };
-export type SavedTab = { cwd: string; sessionId: string | null };
+export type SavedTab = { cwd: string; sessionId: string | null; accountId?: string };
 export type SavedTabs = { tabs: SavedTab[]; active: number };
+export type ClaudeAccount = { id: string; name: string; configDir: string };
 export type Settings = { model: string | null; effort: Effort | null; mode: Mode | null };
 export type ProviderId = 'claude' | 'openai' | 'gemini' | 'antigravity';
 /** Model-waarde voor automatisch kiezen van model en effort per bericht. */
@@ -100,16 +101,19 @@ export type ConfigInfo = { memory: MemoryFile[]; scopes: ScopeSettings[] };
 /** Uitvoer van `claude auth status --json` (de velden die de app gebruikt); error als die niet te lezen was. */
 export type AuthStatus = { loggedIn: boolean; authMethod: string; email?: string; orgName?: string; subscriptionType?: string; error?: string };
 export type TokenCount = { name: string; tokens: number };
+export type AutoCompactSettings = { enabled: boolean; window: 'auto' | number };
 /** Wat er los van het gesprek zelf standaard in de context staat. */
 export type ContextBreakdown = { categories: TokenCount[]; memoryFiles: TokenCount[]; mcpServers: TokenCount[] };
-export type ContextInfo = { percentage: number; totalTokens: number; maxTokens: number; breakdown?: ContextBreakdown };
+export type ContextInfo = { percentage: number; totalTokens: number; maxTokens: number; autoCompactThreshold?: number; autoCompactEnabled?: boolean; breakdown?: ContextBreakdown };
 
 export type ServerEvent =
-  | { type: 'hello'; apiKeyPresent: boolean; recent: string[]; root: string; models: ModelOption[]; limits: Limits; providers: ProviderStatus[]; providerLimits: ProviderLimits; tabs: SavedTabs; ui: UiSettings; terminal: boolean }
+  | { type: 'hello'; apiKeyPresent: boolean; recent: string[]; root: string; models: ModelOption[]; limits: Limits; providers: ProviderStatus[]; providerLimits: ProviderLimits; tabs: SavedTabs; ui: UiSettings; autoCompact: AutoCompactSettings; accounts: ClaudeAccount[]; accountId: string; terminal: boolean }
   | ({ type: 'settings' } & Settings)
   | { type: 'root'; root: string; recent: string[] }
   | { type: 'limits'; limits: Limits }
   | { type: 'providers'; providers: ProviderStatus[]; providerLimits: ProviderLimits }
+  | { type: 'accounts'; accounts: ClaudeAccount[]; accountId: string }
+  | { type: 'auto_compact'; autoCompact: AutoCompactSettings }
   | { type: 'models'; models: ModelOption[] }
   | { type: 'usage_report'; report: UsageReport }
   | ({ type: 'context' } & ContextInfo)
@@ -155,7 +159,7 @@ export type ServerEvent =
   | { type: 'needs_terminal'; command: string }
   /** Niet (meer) ingelogd: de app opent het inlogscherm. */
   | { type: 'needs_login' }
-  | { type: 'auth_status'; status: AuthStatus }
+  | { type: 'auth_status'; status: AuthStatus; accountId?: string }
   /** url: de inloglink die `claude auth login` print, voor als de browser niet opent. */
   | { type: 'auth_login'; state: 'waiting' | 'done' | 'failed'; url?: string; error?: string }
   | { type: 'pty_started'; id: string; command: string }
@@ -180,6 +184,10 @@ export type ClientEvent =
   | { type: 'set_effort'; effort: Effort }
   | { type: 'set_mode'; mode: Mode }
   | { type: 'set_provider'; provider: ProviderId; enabled: boolean }
+  | { type: 'set_account'; accountId: string }
+  | { type: 'add_account'; name: string; configDir?: string }
+  | { type: 'remove_account'; accountId: string }
+  | { type: 'set_auto_compact'; enabled: boolean; window: 'auto' | number }
   | ({ type: 'save_tabs' } & SavedTabs)
   | ({ type: 'save_ui' } & UiSettings)
   /** answers null: de vraag overgeslagen. */
@@ -199,12 +207,12 @@ export type ClientEvent =
   | { type: 'save_memory'; path: string; content: string }
   | { type: 'permission_rule'; scope: ScopeSettings['scope']; list: 'allow' | 'ask' | 'deny'; rule: string; remove: boolean }
   | { type: 'usage' }
-  | { type: 'auth_status' }
-  | { type: 'auth_login'; console: boolean; sso: boolean; email: string }
+  | { type: 'auth_status'; accountId?: string }
+  | { type: 'auth_login'; console: boolean; sso: boolean; email: string; accountId?: string }
   /** De code van de inlogpagina, als de browser niet automatisch terugkoppelt. */
   | { type: 'auth_code'; code: string }
   | { type: 'auth_cancel' }
-  | { type: 'auth_logout' }
+  | { type: 'auth_logout'; accountId?: string }
   | { type: 'subagent'; toolUseId: string }
   | { type: 'mcp_toggle'; name: string; enabled: boolean }
   | { type: 'mcp_reconnect'; name: string; quiet?: boolean }

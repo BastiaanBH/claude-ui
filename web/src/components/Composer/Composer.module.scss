@@ -24,6 +24,8 @@
     display: block;
     width: 100%;
     min-height: 24px;
+    max-height: 240px;
+    field-sizing: content;
     padding: 0;
     border: 0;
     // De tekst zelf staat in de spiegel eronder; hier alleen cursor en selectie.

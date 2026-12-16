@@ -1,19 +1,21 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import type { ConfigInfo, Mode, ScopeSettings } from '../shared/protocol.js';
+import type { AutoCompactSettings, ConfigInfo, Mode, ScopeSettings } from '../shared/protocol.js';
 
 type Scope = ScopeSettings['scope'];
 type RuleList = 'allow' | 'ask' | 'deny';
 
-const memoryPaths = (cwd: string) => [
-  { label: 'Gebruiker (~/.claude/CLAUDE.md)', path: path.join(homedir(), '.claude', 'CLAUDE.md') },
+export const defaultClaudeDir = () => process.env.CLAUDE_CONFIG_DIR || path.join(homedir(), '.claude');
+
+const memoryPaths = (cwd: string, claudeDir = defaultClaudeDir()) => [
+  { label: `Gebruiker (${claudeDir.replace(homedir(), '~')}/CLAUDE.md)`, path: path.join(claudeDir, 'CLAUDE.md') },
   { label: 'Project (CLAUDE.md)', path: path.join(cwd, 'CLAUDE.md') },
   { label: 'Project, lokaal (CLAUDE.local.md)', path: path.join(cwd, 'CLAUDE.local.md') },
 ];
 
-const settingsPaths = (cwd: string): { scope: Scope; path: string }[] => [
-  { scope: 'user', path: path.join(homedir(), '.claude', 'settings.json') },
+const settingsPaths = (cwd: string, claudeDir = defaultClaudeDir()): { scope: Scope; path: string }[] => [
+  { scope: 'user', path: path.join(claudeDir, 'settings.json') },
   { scope: 'project', path: path.join(cwd, '.claude', 'settings.json') },
   { scope: 'local', path: path.join(cwd, '.claude', 'settings.local.json') },
 ];
@@ -48,9 +50,9 @@ const hooksOf = (settings: Record<string, any>) =>
 const VALID_MODES = new Set<Mode>(['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions', 'dontAsk']);
 
 /** Leest permissions.defaultMode uit de Claude Code-settings (local > project > user) voor providers die niet via de Claude SDK lopen. */
-export const defaultPermissionMode = async (cwd: string): Promise<Mode | null> => {
+export const defaultPermissionMode = async (cwd: string, claudeDir?: string): Promise<Mode | null> => {
   let mode: Mode | null = null;
-  for (const { path: file } of settingsPaths(cwd)) {
+  for (const { path: file } of settingsPaths(cwd, claudeDir)) {
     const settings = await readJson(file).catch((): Record<string, any> => ({}));
     const candidate = settings.permissions?.defaultMode;
     if (typeof candidate === 'string' && VALID_MODES.has(candidate as Mode)) {
@@ -60,15 +62,61 @@ export const defaultPermissionMode = async (cwd: string): Promise<Mode | null> =
   return mode;
 };
 
-export const readConfig = async (cwd: string): Promise<ConfigInfo> => {
+export const readAutoCompact = async (claudeDir = defaultClaudeDir()): Promise<AutoCompactSettings> => {
+  const settings = await readJson(path.join(claudeDir, 'settings.json')).catch((): Record<string, any> => ({}));
+  const enabled = settings.autoCompactEnabled !== false;
+  if (typeof settings.autoCompactWindow === 'number' && settings.autoCompactWindow >= 100_000) {
+    return { enabled, window: settings.autoCompactWindow };
+  }
+  const modelSettings = settings.modelSettings as Record<string, { autoCompactWindow?: unknown }> | undefined;
+  if (modelSettings && typeof modelSettings === 'object') {
+    for (const entry of Object.values(modelSettings)) {
+      if (typeof entry?.autoCompactWindow === 'number' && entry.autoCompactWindow >= 100_000) {
+        return { enabled, window: entry.autoCompactWindow };
+      }
+    }
+  }
+  return { enabled, window: 'auto' };
+};
+
+export const saveAutoCompact = async (next: AutoCompactSettings, claudeDir = defaultClaudeDir()): Promise<AutoCompactSettings> => {
+  const file = path.join(claudeDir, 'settings.json');
+  const settings = await readJson(file).catch((): Record<string, any> => ({}));
+  settings.autoCompactEnabled = next.enabled;
+  const windowValue: 'auto' | number = next.window === 'auto' ? 'auto' : Math.max(100_000, Math.round(next.window));
+  if (windowValue === 'auto') {
+    delete settings.autoCompactWindow;
+    if (settings.modelSettings && typeof settings.modelSettings === 'object') {
+      for (const entry of Object.values(settings.modelSettings as Record<string, Record<string, unknown>>)) {
+        if (entry && typeof entry.autoCompactWindow === 'number') {
+          entry.autoCompactWindow = 'auto';
+        }
+      }
+    }
+  } else {
+    settings.autoCompactWindow = windowValue;
+    if (settings.modelSettings && typeof settings.modelSettings === 'object') {
+      for (const entry of Object.values(settings.modelSettings as Record<string, Record<string, unknown>>)) {
+        if (entry && 'autoCompactWindow' in entry) {
+          delete entry.autoCompactWindow;
+        }
+      }
+    }
+  }
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, `${JSON.stringify(settings, null, 2)}\n`);
+  return { enabled: next.enabled, window: windowValue };
+};
+
+export const readConfig = async (cwd: string, claudeDir?: string): Promise<ConfigInfo> => {
   const memory = await Promise.all(
-    memoryPaths(cwd).map(async (m) => {
+    memoryPaths(cwd, claudeDir).map(async (m) => {
       const content = await readText(m.path);
       return { ...m, exists: content !== null, content: content ?? '' };
     }),
   );
   const scopes = await Promise.all(
-    settingsPaths(cwd).map(async ({ scope, path: file }): Promise<ScopeSettings> => {
+    settingsPaths(cwd, claudeDir).map(async ({ scope, path: file }): Promise<ScopeSettings> => {
       try {
         const settings = await readJson(file);
         const permissions = settings.permissions ?? {};
@@ -88,16 +136,16 @@ export const readConfig = async (cwd: string): Promise<ConfigInfo> => {
   return { memory, scopes };
 };
 
-export const saveMemory = async (cwd: string, file: string, content: string) => {
-  if (!memoryPaths(cwd).some((m) => m.path === file)) {
+export const saveMemory = async (cwd: string, file: string, content: string, claudeDir?: string) => {
+  if (!memoryPaths(cwd, claudeDir).some((m) => m.path === file)) {
     throw new Error('Dit bestand mag je hier niet bewerken.');
   }
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, content);
 };
 
-export const changeRule = async (cwd: string, scope: Scope, list: RuleList, rule: string, remove: boolean) => {
-  const target = settingsPaths(cwd).find((s) => s.scope === scope);
+export const changeRule = async (cwd: string, scope: Scope, list: RuleList, rule: string, remove: boolean, claudeDir?: string) => {
+  const target = settingsPaths(cwd, claudeDir).find((s) => s.scope === scope);
   if (!target || !['allow', 'ask', 'deny'].includes(list)) {
     throw new Error('Onbekende instelling.');
   }

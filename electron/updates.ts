@@ -5,6 +5,42 @@ import electronUpdater from 'electron-updater';
 const { autoUpdater } = electronUpdater;
 
 const RELEASES_URL = 'https://github.com/tommiekleijer/claude-ui/releases/latest';
+const LATEST_RELEASE_API = 'https://api.github.com/repos/tommiekleijer/claude-ui/releases/latest';
+
+const isNewerVersion = (latest: string, current: string) => {
+  const a = latest.replace(/^v/, '').split('.').map((n) => Number.parseInt(n, 10) || 0);
+  const b = current.replace(/^v/, '').split('.').map((n) => Number.parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] ?? 0) !== (b[i] ?? 0)) {
+      return (a[i] ?? 0) > (b[i] ?? 0);
+    }
+  }
+  return false;
+};
+
+const formatUpdateError = (error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+  if (message.includes('app-update.yml') || message.includes('ENOENT')) {
+    return 'Update-configuratie (app-update.yml) ontbreekt in deze installatie. Download de nieuwste versie via GitHub.';
+  }
+  return message;
+};
+
+const checkViaGitHub = async () => {
+  const response = await fetch(LATEST_RELEASE_API, {
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': `claude-ui/${app.getVersion()}` },
+  });
+  if (!response.ok) {
+    throw new Error(`GitHub antwoordde met status ${response.status}`);
+  }
+  const data = (await response.json()) as { tag_name?: string };
+  const version = data.tag_name?.replace(/^v/, '') ?? '';
+  if (version && isNewerVersion(version, app.getVersion())) {
+    publish({ status: 'available', version });
+  } else {
+    publish({ status: 'none' });
+  }
+};
 
 export type UpdateState =
   | { status: 'idle' | 'checking' | 'none' | 'ready' | 'dev' }
@@ -42,9 +78,13 @@ const check = async () => {
   }
   publish({ status: 'checking' });
   try {
-    await autoUpdater.checkForUpdates();
+    if (!canInstallInApp) {
+      await checkViaGitHub();
+    } else {
+      await autoUpdater.checkForUpdates();
+    }
   } catch (error) {
-    publish({ status: 'error', message: error instanceof Error ? error.message : String(error) });
+    publish({ status: 'error', message: formatUpdateError(error) });
   }
 };
 
@@ -58,7 +98,7 @@ export const setupUpdates = () => {
     downloadedFile = event.downloadedFile;
     publish({ status: 'ready' });
   });
-  autoUpdater.on('error', (error) => publish({ status: 'error', message: error.message }));
+  autoUpdater.on('error', (error) => publish({ status: 'error', message: formatUpdateError(error) }));
 
   ipcMain.handle('app-version', () => app.getVersion());
   ipcMain.handle('update-state', () => state);

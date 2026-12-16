@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import type { LimitGroup, LimitWindow, Limits, ProviderLimits } from '../../shared/protocol.js';
-import { lastLimits } from '../session.js';
+import { getLastLimits } from '../session.js';
 import { saveGeminiUsage, savedGeminiUsage, savedProviders } from '../projects.js';
 
 const codexHome = () => process.env.CODEX_HOME ?? path.join(homedir(), '.codex');
@@ -165,4 +165,4 @@ const worst = (windows: (LimitWindow | undefined)[]) =>
 export const usedPercent = (limits: Limits | undefined) =>
   Math.max(0, ...[limits?.fiveHour, limits?.sevenDay, limits?.day].map((w) => w?.percentage ?? 0));
 
-export const claudeLimits = (): Limits => lastLimits;
+export const claudeLimits = (accountId?: string): Limits => getLastLimits(accountId);

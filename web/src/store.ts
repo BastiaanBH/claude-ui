@@ -3,7 +3,9 @@ import { create, StoreApi, useStore as useZustandStore } from 'zustand';
 import type {
   Attachment,
   AuthStatus,
+  AutoCompactSettings,
   ChatItem,
+  ClaudeAccount,
   ClientEvent,
   ConfigInfo,
   ContextInfo,
@@ -58,9 +60,11 @@ type AppState = {
   usageReport: UsageReport | null;
   usageOpen: boolean;
   authOpen: boolean;
+  authAccountId: string | null;
   authStatus: AuthStatus | null;
   /** Lopend of mislukt `claude auth login`; null als er niet wordt ingelogd. */
   authLogin: { state: 'waiting' | 'failed'; url?: string; error?: string } | null;
+  accounts: ClaudeAccount[];
   sidebarOpen: boolean;
   opacity: number;
   thema: Thema;
@@ -75,6 +79,8 @@ type AppState = {
   speechModel: SpeechModel;
   /** Suggestie voor je volgende bericht van de SDK; kost een extra modelaanroep per beurt. */
   promptSuggestions: boolean;
+  /** Auto-compact-instelling uit ~/.claude/settings.json (gedeeld met de CLI). */
+  autoCompact: AutoCompactSettings;
   /** Geluidjes van het poppetje. */
   geluid: boolean;
   /** Kerstthema: kerstkleuren, sneeuw, kerstbomen en af en toe de kerstman. */
@@ -116,6 +122,7 @@ type TabState = {
   connected: boolean;
   apiKeySource: string | null;
   cwd: string | null;
+  accountId: string;
   sessionId: string | null;
   items: ChatItem[];
   running: boolean;
@@ -159,6 +166,7 @@ const emptyTab = (): TabState => ({
   connected: false,
   apiKeySource: null,
   cwd: null,
+  accountId: 'default',
   sessionId: null,
   items: [],
   running: false,
@@ -340,6 +348,11 @@ export const setPromptSuggestions = (promptSuggestions: boolean) => {
   saveUi();
 };
 
+export const setAutoCompact = (autoCompact: AutoCompactSettings) => {
+  useApp.setState({ autoCompact });
+  send({ type: 'set_auto_compact', ...autoCompact });
+};
+
 /** 1234 -> "1,2k" */
 export const formatTokens = (n: number) =>
   n >= 1000 ? `${(n / 1000).toLocaleString('nl-NL', { maximumFractionDigits: n >= 100_000 ? 0 : 1 })}k` : String(n);
@@ -372,8 +385,10 @@ export const useApp = create<AppState>()(() => ({
   usageReport: null,
   usageOpen: false,
   authOpen: false,
+  authAccountId: null,
   authStatus: null,
   authLogin: null,
+  accounts: [],
   sidebarOpen: true,
   opacity: 100,
   thema: 'systeem',
@@ -384,6 +399,7 @@ export const useApp = create<AppState>()(() => ({
   speechLanguage: 'nl',
   speechModel: 'base',
   promptSuggestions: true,
+  autoCompact: { enabled: true, window: 'auto' },
   geluid: false,
   kerst: true,
   shortcuts: {},
@@ -544,17 +560,25 @@ export const openUsage = () => {
 };
 export const closeUsage = () => useApp.setState({ usageOpen: false });
 /** Inlogscherm (/login, /logout, /status): haalt de actuele status op via `claude auth status`. */
-export const openAuth = () => {
-  useApp.setState({ authOpen: true });
-  send({ type: 'auth_status' });
+export const openAuth = (accountId?: string) => {
+  const target = accountId ?? activeTab()?.store.getState().accountId ?? 'default';
+  useApp.setState({ authOpen: true, authAccountId: target, authStatus: null });
+  send({ type: 'auth_status', accountId: target });
 };
 /** Een mislukte login vergeten; een lopende blijft zichtbaar bij opnieuw openen. */
 export const closeAuth = () => useApp.setState((s) => ({ authOpen: false, authLogin: s.authLogin?.state === 'failed' ? null : s.authLogin }));
-export const startLogin = (options: { console: boolean; sso: boolean; email: string }) => send({ type: 'auth_login', ...options });
+export const startLogin = (options: { console: boolean; sso: boolean; email: string; accountId?: string }) =>
+  send({ type: 'auth_login', ...options, accountId: options.accountId ?? useApp.getState().authAccountId ?? undefined });
 export const cancelLogin = () => {
   send({ type: 'auth_cancel' });
   useApp.setState({ authLogin: null });
 };
+export const setAccount = (accountId: string) => {
+  setTab({ accountId, sessionId: null, items: [], context: null, running: false, manage: null });
+  send({ type: 'set_account', accountId });
+};
+export const addAccount = (name: string, configDir?: string) => send({ type: 'add_account', name, configDir });
+export const removeAccount = (accountId: string) => send({ type: 'remove_account', accountId });
 export const setManageOpen = (manageOpen: boolean) => useApp.setState({ manageOpen });
 export const openManage = (manageSection: 'mcp' | 'commands' | 'agents') => useApp.setState({ manageOpen: true, manageSection });
 export const openConfig = (configOpen: 'memory' | 'permissions' | 'hooks') => {
@@ -781,8 +805,11 @@ const applyEvent = (tab: Tab, event: ServerEvent) => {
         limits: event.limits,
         providers: event.providers,
         providerLimits: event.providerLimits,
+        autoCompact: event.autoCompact,
+        accounts: event.accounts,
         terminalAvailable: event.terminal,
       });
+      set({ accountId: event.accountId });
       if (!restored) {
         useApp.setState({ opacity: event.ui.opacity, sidebarOpen: event.ui.sidebarOpen, dockSide: event.ui.dockSide, thema: event.ui.thema, meldingen: event.ui.meldingen, accent: event.ui.accent ?? null, speechLanguage: event.ui.speechLanguage ?? 'nl', speechModel: event.ui.speechModel ?? 'base', promptSuggestions: event.ui.promptSuggestions ?? true, geluid: event.ui.geluid ?? false, kerst: event.ui.kerst ?? true, shortcuts: event.ui.shortcuts });
         applyOpacity(event.ui.opacity);
@@ -814,6 +841,13 @@ const applyEvent = (tab: Tab, event: ServerEvent) => {
     case 'providers':
       useApp.setState({ providers: event.providers, providerLimits: event.providerLimits });
       return;
+    case 'accounts':
+      useApp.setState({ accounts: event.accounts });
+      set({ accountId: event.accountId });
+      return;
+    case 'auto_compact':
+      useApp.setState({ autoCompact: event.autoCompact });
+      return;
     case 'usage_report':
       useApp.setState({ usageReport: event.report });
       return;
@@ -821,19 +855,28 @@ const applyEvent = (tab: Tab, event: ServerEvent) => {
       openAuth();
       return;
     case 'auth_status':
-      useApp.setState({ authStatus: event.status });
+      useApp.setState({ authStatus: event.status, ...(event.accountId ? { authAccountId: event.accountId } : {}) });
       return;
     case 'auth_login':
       if (event.state === 'done') {
         useApp.setState({ authLogin: null });
-        sendTo(tab, { type: 'auth_status' });
+        sendTo(tab, { type: 'auth_status', accountId: useApp.getState().authAccountId ?? undefined });
         refreshMcpAfterLogin();
       } else {
         useApp.setState({ authLogin: { state: event.state, url: event.url, error: event.error } });
       }
       return;
     case 'context':
-      set({ context: { percentage: event.percentage, totalTokens: event.totalTokens, maxTokens: event.maxTokens, breakdown: event.breakdown } });
+      set({
+        context: {
+          percentage: event.percentage,
+          totalTokens: event.totalTokens,
+          maxTokens: event.maxTokens,
+          autoCompactThreshold: event.autoCompactThreshold,
+          autoCompactEnabled: event.autoCompactEnabled,
+          breakdown: event.breakdown,
+        },
+      });
       return;
     case 'dirs':
       useApp.setState({ dirs: event });
@@ -1019,7 +1062,10 @@ const connect = (tab: Tab) => {
   tab.socket = socket;
   socket.onopen = () => {
     tab.store.setState({ connected: true });
-    const { cwd, sessionId } = tab.store.getState();
+    const { cwd, sessionId, accountId } = tab.store.getState();
+    if (accountId && accountId !== 'default') {
+      sendTo(tab, { type: 'set_account', accountId });
+    }
     if (cwd) {
       sendTo(tab, { type: 'open_project', cwd });
       if (sessionId) {
@@ -1043,8 +1089,8 @@ const connect = (tab: Tab) => {
 };
 
 /** Nieuw tabblad, eventueel meteen met een project en sessie. */
-export const openTab = (init: { cwd?: string; sessionId?: string | null } = {}, activate = true) => {
-  const store = create<TabState>()(() => ({ ...emptyTab(), cwd: init.cwd ?? null, sessionId: init.sessionId ?? null }));
+export const openTab = (init: { cwd?: string; sessionId?: string | null; accountId?: string } = {}, activate = true) => {
+  const store = create<TabState>()(() => ({ ...emptyTab(), cwd: init.cwd ?? null, sessionId: init.sessionId ?? null, accountId: init.accountId ?? 'default' }));
   const tab: Tab = { id: nextTabId++, store, socket: null, closed: false };
   tabs.set(tab.id, tab);
   store.subscribe(() => {
@@ -1197,12 +1243,15 @@ const restoreTabs = (first: Tab, saved: SavedTabs) => {
   if (!head) {
     return;
   }
-  first.store.setState({ cwd: head.cwd, sessionId: head.sessionId });
+  first.store.setState({ cwd: head.cwd, sessionId: head.sessionId, accountId: head.accountId ?? 'default' });
+  if (head.accountId && head.accountId !== 'default') {
+    sendTo(first, { type: 'set_account', accountId: head.accountId });
+  }
   sendTo(first, { type: 'open_project', cwd: head.cwd });
   if (head.sessionId) {
     sendTo(first, { type: 'resume_session', sessionId: head.sessionId, cwd: head.cwd });
   }
-  const created = others.map((t) => openTab({ cwd: t.cwd, sessionId: t.sessionId }, false));
+  const created = others.map((t) => openTab({ cwd: t.cwd, sessionId: t.sessionId, accountId: t.accountId }, false));
   const all = [first, ...created];
   useApp.setState({ activeId: (all[saved.active] ?? first).id, picker: null });
 };
@@ -1217,10 +1266,10 @@ const scheduleSave = () => {
     const { tabIds, activeId } = useApp.getState();
     const open = tabIds.flatMap((id) => {
       const state = tabs.get(id)?.store.getState();
-      return state?.cwd ? [{ id, cwd: state.cwd, sessionId: state.sessionId }] : [];
+      return state?.cwd ? [{ id, cwd: state.cwd, sessionId: state.sessionId, accountId: state.accountId }] : [];
     });
     const active = Math.max(0, open.findIndex((t) => t.id === activeId));
-    send({ type: 'save_tabs', tabs: open.map(({ cwd, sessionId }) => ({ cwd, sessionId })), active });
+    send({ type: 'save_tabs', tabs: open.map(({ cwd, sessionId, accountId }) => ({ cwd, sessionId, accountId })), active });
   }, 500);
 };
 useApp.subscribe(scheduleSave);

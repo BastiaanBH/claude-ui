@@ -1,10 +1,10 @@
-import { Droplet } from 'lucide-react';
-import type { CSSProperties } from 'react';
+import { Droplet, LogIn, Plus, Trash2 } from 'lucide-react';
+import type { CSSProperties, FormEvent } from 'react';
 import { useEffect, useState } from 'react';
 import { native } from '../../native';
 import { assignShortcut, comboFromEvent, formatCombo, shortcutCombo, ShortcutId, SHORTCUTS } from '../../shortcuts';
 import { MODELS, SpeechLanguage, SpeechModel } from '../../speech/dictation';
-import { closeSettings, send, setAccent, setGeluid, setKerst, setMeldingen, setOpacity, setPromptSuggestions, setSpeech, setThema, useApp } from '../../store';
+import { addAccount, closeSettings, openAuth, removeAccount, send, setAccent, setAccount, setAutoCompact, setGeluid, setKerst, setMeldingen, setOpacity, setPromptSuggestions, setSpeech, setThema, useApp, useStore } from '../../store';
 import type { Thema } from '../../../../shared/protocol';
 import { Knop, Schakelaar, Segmentbalk } from '../../vertex';
 import Dialog from '../ui/Dialog';
@@ -112,6 +112,73 @@ const Sneltoetsen = () => {
   );
 };
 
+const Accounts = () => {
+  const accounts = useApp((s) => s.accounts);
+  const activeAccountId = useStore((s) => s.accountId);
+  const [name, setName] = useState('');
+  const [configDir, setConfigDir] = useState('');
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!name.trim()) {
+      return;
+    }
+    addAccount(name.trim(), configDir.trim() || undefined);
+    setName('');
+    setConfigDir('');
+  };
+
+  return (
+    <section className={styles.section}>
+      <h3 className={styles.heading}>Claude-accounts</h3>
+      {accounts.map((account) => (
+        <Row key={account.id} label={account.name} hint={account.configDir}>
+          {account.id !== activeAccountId && (
+            <Knop variant="secundair" maat="s" onClick={() => setAccount(account.id)}>
+              Gebruiken
+            </Knop>
+          )}
+          <Knop
+            variant="secundair"
+            maat="s"
+            icoon={<LogIn size={13} />}
+            onClick={() => {
+              closeSettings();
+              openAuth(account.id);
+            }}
+          >
+            Inloggen
+          </Knop>
+          {account.id !== 'default' && (
+            <Knop variant="tertiair" maat="s" icoon={<Trash2 size={13} />} aria-label={`${account.name} verwijderen`} onClick={() => removeAccount(account.id)}>
+              Verwijderen
+            </Knop>
+          )}
+        </Row>
+      ))}
+      <form className={styles.accountForm} onSubmit={submit}>
+        <input
+          className={styles.accountInput}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder="Naam (bijv. Privé)"
+          aria-label="Naam nieuw account"
+        />
+        <input
+          className={styles.accountInput}
+          value={configDir}
+          onChange={(event) => setConfigDir(event.target.value)}
+          placeholder="Map (optioneel, bijv. ~/.claude-prive)"
+          aria-label="Configuratiemap nieuw account"
+        />
+        <Knop variant="primair" maat="s" icoon={<Plus size={14} />} type="submit" disabled={!name.trim()}>
+          Toevoegen
+        </Knop>
+      </form>
+    </section>
+  );
+};
+
 const SettingsPage = () => {
   const thema = useApp((s) => s.thema);
   const opacity = useApp((s) => s.opacity);
@@ -120,6 +187,7 @@ const SettingsPage = () => {
   const speechLanguage = useApp((s) => s.speechLanguage);
   const speechModel = useApp((s) => s.speechModel);
   const promptSuggestions = useApp((s) => s.promptSuggestions);
+  const autoCompact = useApp((s) => s.autoCompact);
   const geluid = useApp((s) => s.geluid);
   const kerst = useApp((s) => s.kerst);
   const providers = useApp((s) => s.providers);
@@ -226,7 +294,31 @@ const SettingsPage = () => {
             onChange={(event) => setPromptSuggestions(event.target.checked)}
           />
         </Row>
+        <Row label="Auto-compact" hint="Vat lange gesprekken automatisch samen zodra de context volloopt. Opgeslagen in ~/.claude/settings.json (gedeeld met de CLI).">
+          <Schakelaar
+            aria-label="Auto-compact"
+            aan={autoCompact.enabled}
+            onChange={(event) => setAutoCompact({ ...autoCompact, enabled: event.target.checked })}
+          />
+        </Row>
+        {autoCompact.enabled && (
+          <Row label="Auto-compact-venster" hint="Aantal tokens waarna auto-compact start; Automatisch gebruikt de standaard van het model (zoals /autocompact in de CLI). Geldt vanaf de volgende chat.">
+            <Segmentbalk
+              label="Auto-compact-venster"
+              opties={[
+                { waarde: 'auto', label: 'Automatisch' },
+                { waarde: '200000', label: '200k' },
+                { waarde: '400000', label: '400k' },
+                { waarde: '600000', label: '600k' },
+                { waarde: '1000000', label: '1M' },
+              ]}
+              waarde={String(autoCompact.window)}
+              onKies={(waarde) => setAutoCompact({ ...autoCompact, window: waarde === 'auto' ? 'auto' : Number(waarde) })}
+            />
+          </Row>
+        )}
       </section>
+      <Accounts />
       <section className={styles.section}>
         <h3 className={styles.heading}>AI-providers</h3>
         {providers.map((provider) => (

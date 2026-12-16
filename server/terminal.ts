@@ -54,7 +54,7 @@ export class Terminals {
    * Start de echte Claude Code (args) of een interactieve shell met een commando (shellCommand), via de
    * login-shell, zodat PATH en instellingen gelijk zijn aan je eigen terminal.
    */
-  start(id: string, cwd: string, cols: number, rows: number, args?: string[], shellCommand?: string) {
+  start(id: string, cwd: string, cols: number, rows: number, args?: string[], shellCommand?: string, claudeConfigDir?: string) {
     if (!pty) {
       this.send({ type: 'error', message: 'De ingebouwde terminal is niet beschikbaar (node-pty ontbreekt).' });
       return;
@@ -67,7 +67,7 @@ export class Terminals {
       cols,
       rows,
       cwd,
-      env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' },
+      env: { ...process.env, ...(claudeConfigDir ? { CLAUDE_CONFIG_DIR: claudeConfigDir } : {}), TERM: 'xterm-256color', COLORTERM: 'truecolor' },
     });
     this.ptys.set(id, term);
     term.onData((data) => this.send({ type: 'pty_data', id, data }));
@@ -128,9 +128,11 @@ export const runShell = (cwd: string, command: string) =>
 
 const execFileAsync = promisify(execFile);
 
+const claudeEnv = (claudeConfigDir?: string) => (claudeConfigDir ? { ...process.env, CLAUDE_CONFIG_DIR: claudeConfigDir } : process.env);
+
 /** Niet ingelogd geeft exitcode 1, met de JSON gewoon op stdout; uitvoer van de shell-rc vóór de JSON telt niet mee. */
-export const authStatus = async (): Promise<AuthStatus> => {
-  const { stdout, stderr } = await execFileAsync(shell, claudeShellArgs(['auth', 'status', '--json'])).catch(
+export const authStatus = async (claudeConfigDir?: string): Promise<AuthStatus> => {
+  const { stdout, stderr } = await execFileAsync(shell, claudeShellArgs(['auth', 'status', '--json']), { env: claudeEnv(claudeConfigDir) }).catch(
     (error: { stdout?: string; stderr?: string; message: string }) => ({ stdout: error.stdout ?? '', stderr: error.stderr || error.message }),
   );
   try {
@@ -140,19 +142,20 @@ export const authStatus = async (): Promise<AuthStatus> => {
   }
 };
 
-export const authLogout = () => execFileAsync(shell, claudeShellArgs(['auth', 'logout']));
+export const authLogout = (claudeConfigDir?: string) =>
+  execFileAsync(shell, claudeShellArgs(['auth', 'logout']), { env: claudeEnv(claudeConfigDir) });
 
-// Eén inlogproces tegelijk (inloggen geldt voor de hele machine); `send` is de verbinding die het startte.
+// Eén inlogproces tegelijk; `send` is de verbinding die het startte.
 let login: { child: ChildProcessWithoutNullStreams; send: (event: ServerEvent) => void } | null = null;
 
 /**
  * `claude auth login` opent zelf de browser en wacht op de terugkoppeling via localhost. Daarnaast print hij een
  * inloglink die op een pagina met een code uitkomt; die code leest hij van stdin ("Paste code here if prompted").
  */
-export const startLogin = (send: (event: ServerEvent) => void, options: { console: boolean; sso: boolean; email: string }) => {
+export const startLogin = (send: (event: ServerEvent) => void, options: { console: boolean; sso: boolean; email: string }, claudeConfigDir?: string) => {
   cancelLogin();
   const args = ['auth', 'login', options.console ? '--console' : '--claudeai', ...(options.sso ? ['--sso'] : []), ...(options.email ? [`--email=${options.email}`] : [])];
-  const child = spawn(shell, claudeShellArgs(args), { env: process.env });
+  const child = spawn(shell, claudeShellArgs(args), { env: claudeEnv(claudeConfigDir) });
   const current = { child, send };
   login = current;
   send({ type: 'auth_login', state: 'waiting' });

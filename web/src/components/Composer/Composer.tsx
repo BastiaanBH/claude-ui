@@ -276,6 +276,9 @@ const Composer = () => {
 
 
   useLayoutEffect(() => {
+    if (typeof CSS !== 'undefined' && CSS.supports('field-sizing', 'content')) {
+      return;
+    }
     const el = textareaRef.current;
     if (el) {
       el.style.height = 'auto';

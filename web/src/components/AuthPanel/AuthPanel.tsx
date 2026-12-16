@@ -86,6 +86,10 @@ const Waiting = ({ url }: { url?: string }) => {
 const AuthPanel = () => {
   const status = useApp((s) => s.authStatus);
   const login = useApp((s) => s.authLogin);
+  const accounts = useApp((s) => s.accounts);
+  const authAccountId = useApp((s) => s.authAccountId);
+  const tabAccountId = useStore((s) => s.accountId);
+  const activeAccount = accounts.find((a) => a.id === (authAccountId ?? tabAccountId));
   const model = useStore((s) => s.model);
   const permissionMode = useStore((s) => s.permissionMode);
   const cwd = useStore((s) => s.cwd);
@@ -100,7 +104,7 @@ const AuthPanel = () => {
       title={
         <>
           <UserRound size={20} />
-          Account
+          {activeAccount && accounts.length > 1 ? `Account · ${activeAccount.name}` : 'Account'}
         </>
       }
     >
@@ -108,8 +112,8 @@ const AuthPanel = () => {
         {!status && <p className={settings.hint}>Laden…</p>}
         {login?.state === 'waiting' && <Waiting url={login.url} />}
         {login?.state !== 'waiting' && status?.loggedIn && (
-          <Row label={`Ingelogd als ${status.email ?? '-'}`} hint={[status.orgName, methode].filter(Boolean).join(' · ')}>
-            <Knop variant="destructief" maat="s" icoon={<LogOut size={14} />} onClick={() => send({ type: 'auth_logout' })}>
+          <Row label={`Ingelogd als ${status.email ?? '-'}`} hint={[activeAccount?.configDir, status.orgName, methode].filter(Boolean).join(' · ')}>
+            <Knop variant="destructief" maat="s" icoon={<LogOut size={14} />} onClick={() => send({ type: 'auth_logout', accountId: activeAccount?.id })}>
               Uitloggen
             </Knop>
           </Row>

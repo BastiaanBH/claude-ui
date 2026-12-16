@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { UserRound } from 'lucide-react';
 import { AUTO_MODEL, type LimitWindow, type Limits } from '../../../../shared/protocol';
-import { openUsage, useStore } from '../../store';
+import { openUsage, setAccount, useApp, useStore } from '../../store';
 import { TasksTrigger } from '../TasksPanel/TasksPanel';
 import Pill from '../ui/Pill';
+import Select from '../ui/Select';
 import styles from './StatusBar.module.scss';
 
 export const FIVE_HOURS = 5 * 3600;
@@ -160,6 +162,9 @@ const StatusBar = () => {
   const context = useStore((s) => s.context);
   const providers = useStore((s) => s.providers);
   const providerLimits = useStore((s) => s.providerLimits);
+  const accounts = useApp((s) => s.accounts);
+  const accountId = useStore((s) => s.accountId);
+  const activeAccount = accounts.find((a) => a.id === accountId) ?? accounts[0];
   const now = useNow();
   const effectiveModel = selectedModel && selectedModel !== AUTO_MODEL ? selectedModel : model;
   const displayModel =
@@ -219,9 +224,31 @@ const StatusBar = () => {
       ) : (
         <Pill tone="idle">klaar</Pill>
       )}
+      {accounts.length > 1 && activeAccount && (
+        <Select
+          kaal
+          title={`Claude-account (${activeAccount.configDir})`}
+          label={
+            <>
+              <UserRound size={12} />
+              {activeAccount.name}
+            </>
+          }
+          value={activeAccount.id}
+          options={accounts.map((a) => ({ value: a.id, label: a.name, hint: a.configDir }))}
+          onChange={(value) => setAccount(value)}
+        />
+      )}
       {displayModel && <span className={styles.model}>{displayModel}</span>}
       {context && (
-        <span className={styles.segment} title={`Context: ${context.totalTokens.toLocaleString('nl-NL')} van ${context.maxTokens.toLocaleString('nl-NL')} tokens`}>
+        <span
+          className={styles.segment}
+          title={
+            context.autoCompactEnabled && context.autoCompactThreshold
+              ? `Context: ${context.totalTokens.toLocaleString('nl-NL')} van ${context.autoCompactThreshold.toLocaleString('nl-NL')} tokens (auto-compact; modelvenster ${context.maxTokens.toLocaleString('nl-NL')})`
+              : `Context: ${context.totalTokens.toLocaleString('nl-NL')} van ${context.maxTokens.toLocaleString('nl-NL')} tokens`
+          }
+        >
           <span className={styles.label}>Ctx</span>
           <Value tone={toneForPct(context.percentage)}>{`${context.percentage}%`}</Value>
         </span>

@@ -8,47 +8,59 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { AUTO_MODEL, type ClientEvent, type ModelOption, type ServerEvent, type Settings } from '../shared/protocol.js';
-import { changeRule, readConfig, saveMemory } from './config.js';
+import { changeRule, readAutoCompact, readConfig, saveAutoCompact, saveMemory } from './config.js';
 import { historyItems, lastContextTokens } from './mapMessages.js';
 import {
+  accountById,
+  accountConfigDir,
+  addAccount,
   addRecent,
   allSessions,
   availableModels,
+  DEFAULT_ACCOUNT_ID,
+  detectDuplicateConnectors,
   getRoot,
   isDirectory,
   listDirs,
   listFolder,
   moveSession,
+  projectAccount,
   readRecent,
-  detectDuplicateConnectors,
-  saveSettings,
-  saveUi,
-  savedUi,
+  removeAccount,
+  savedAccounts,
   savedContextMax,
-  saveTabs,
-  savedTabs,
   savedSettings,
+  savedTabs,
+  savedUi,
+  saveSettings,
+  saveTabs,
+  saveUi,
+  setProjectAccount,
   setRoot,
+  withClaudeConfigDir,
 } from './projects.js';
 import { Conversation } from './conversation.js';
 import { pickerModels } from './providers/catalog.js';
 import { providerLimits, refreshAntigravityUsage } from './providers/limits.js';
 import { discoverAntigravityModels } from './providers/antigravity.js';
 import { blockProvider, providerStatuses, setProviderEnabled, unblockProvider } from './providers/status.js';
-import { lastLimits, setLastLimits } from './session.js';
+import { getLastLimits, setLastLimits } from './session.js';
 import { fetchUsage, limitsFromReport } from './usage.js';
 import { authLogout, authStatus, cancelLogin, runShell, sendLoginCode, startLogin, terminalAvailable, Terminals } from './terminal.js';
 
 // Usage via /usage (geen tokens): direct bij het starten, zodat de statusbalk meteen gevuld is, daarna elke 5 minuten en bij
 // het openen van het Usage-venster. Tijdens een chat komen de limieten live binnen via rate_limit_event.
-const connections = new Set<(event: ServerEvent) => void>();
-const refreshUsage = async () => {
-  const report = await fetchUsage().catch(() => null);
+const connections = new Map<(event: ServerEvent) => void, () => string>();
+const refreshUsage = async (accountId = DEFAULT_ACCOUNT_ID) => {
+  const report = await fetchUsage(accountId).catch(() => null);
   if (report) {
-    setLastLimits(limitsFromReport(report));
-    for (const send of connections) {
-      send({ type: 'usage_report', report });
-      send({ type: 'limits', limits: lastLimits });
+    setLastLimits(limitsFromReport(report), accountId);
+    const limits = getLastLimits(accountId);
+    for (const [send, getAcc] of connections) {
+      if (getAcc() === accountId) {
+        send({ type: 'usage_report', report });
+        send({ type: 'limits', limits });
+      }
     }
   }
   return report;
@@ -56,23 +68,22 @@ const refreshUsage = async () => {
 
 const refreshProviders = async () => {
   const event: ServerEvent = { type: 'providers', providers: await providerStatuses(), providerLimits: await providerLimits() };
-  for (const send of connections) {
+  for (const send of connections.keys()) {
     send(event);
   }
 };
 
 const refreshModels = async () => {
-  const event: ServerEvent = { type: 'models', models: await allModels() };
-  for (const send of connections) {
-    send(event);
+  for (const [send, getAcc] of connections) {
+    send({ type: 'models', models: await allModels(getAcc()) });
   }
 };
 
-const allModels = async (): Promise<ModelOption[]> => {
+const allModels = async (accountId = DEFAULT_ACCOUNT_ID): Promise<ModelOption[]> => {
   const installed = new Set((await providerStatuses()).filter((s) => s.installed).map((s) => s.id));
   return [
     { value: AUTO_MODEL, label: 'Auto (kiest model en effort)', efforts: [] },
-    ...(await availableModels()),
+    ...(await availableModels(accountId)),
     ...(await pickerModels()).filter((m) => m.provider && installed.has(m.provider)),
   ];
 };
@@ -128,7 +139,9 @@ const handleConnection = async (ws: WebSocket) => {
   let cwd: string | null = null;
   let resumeId: string | null = null;
   let session: Conversation | null = null;
-  const settings: Settings = savedSettings();
+  let accountId = DEFAULT_ACCOUNT_ID;
+  let explicitAccount = false;
+  let settings: Settings = savedSettings(accountId);
 
   const send = (event: ServerEvent) => {
     if (ws.readyState === WebSocket.OPEN) {
@@ -136,7 +149,30 @@ const handleConnection = async (ws: WebSocket) => {
     }
   };
 
-  const sendSessions = async () => send({ type: 'sessions', sessions: await allSessions() });
+  const sendSessions = async () => send({ type: 'sessions', sessions: await allSessions(accountId) });
+
+  const switchAccount = async (nextId: string, persistForProject = false) => {
+    const target = accountById(nextId).id;
+    const changed = target !== accountId;
+    accountId = target;
+    if (persistForProject && cwd) {
+      await setProjectAccount(cwd, accountId);
+    }
+    if (!changed) {
+      return;
+    }
+    closeSession();
+    resumeId = null;
+    settings = savedSettings(accountId);
+    send({ type: 'accounts', accounts: savedAccounts(), accountId });
+    send({ type: 'settings', ...settings });
+    send({ type: 'limits', limits: getLastLimits(accountId) });
+    send({ type: 'auto_compact', autoCompact: await readAutoCompact(accountConfigDir(accountId)) });
+    send({ type: 'models', models: await allModels(accountId) });
+    await sendSessions();
+    void refreshUsage(accountId);
+    void detectDuplicateConnectors(accountId).catch(() => undefined);
+  };
 
   const openProject = async (input: string) => {
     const dir = path.resolve(input.trim().replace(/^~(?=$|\/)/, homedir()));
@@ -147,6 +183,10 @@ const handleConnection = async (ws: WebSocket) => {
     closeSession();
     cwd = dir;
     resumeId = null;
+    const bound = projectAccount(cwd);
+    if (bound && !explicitAccount && bound !== accountId) {
+      await switchAccount(bound, false);
+    }
     send({ type: 'project', cwd, recent: await addRecent(cwd) });
     return true;
   };
@@ -158,10 +198,17 @@ const handleConnection = async (ws: WebSocket) => {
       return null;
     }
     if (!session) {
-      const current: Conversation = new Conversation(cwd, resumeId, settings, send, () => {
-        resumeId = current.sessionId;
-        void sendSessions();
-      });
+      const current: Conversation = new Conversation(
+        cwd,
+        resumeId,
+        settings,
+        send,
+        () => {
+          resumeId = current.sessionId;
+          void sendSessions();
+        },
+        accountId,
+      );
       session = current;
     }
     return session;
@@ -177,11 +224,11 @@ const handleConnection = async (ws: WebSocket) => {
   const resumeSession = async (sessionId: string, dir: string) => {
     closeSession();
     resumeId = sessionId;
-    const messages = await getSessionMessages(sessionId, { dir });
+    const messages = await withClaudeConfigDir(accountConfigDir(accountId), () => getSessionMessages(sessionId, { dir }));
     send({ type: 'history', sessionId, items: historyItems(messages) });
     const tokens = lastContextTokens(messages);
     // Zonder bekend vensterformaat: meer dan 200k tokens kan alleen in een venster van 1M.
-    const max = Math.max(savedContextMax() ?? 0, tokens > 200_000 ? 1_000_000 : 200_000);
+    const max = savedContextMax(accountId) ?? (tokens > 200_000 ? 1_000_000 : 200_000);
     if (tokens) {
       const percentage = Math.min(100, Math.round((tokens / max) * 100));
       send({ type: 'context', percentage, totalTokens: tokens, maxTokens: max });
@@ -220,12 +267,12 @@ const handleConnection = async (ws: WebSocket) => {
         if (!(await openProject(event.cwd))) {
           return;
         }
-        await moveSession(event.sessionId, cwd as string);
+        await moveSession(event.sessionId, cwd as string, accountId);
         await resumeSession(event.sessionId, cwd as string);
         await sendSessions();
         return;
       case 'rename_session':
-        await renameSession(event.sessionId, event.title);
+        await withClaudeConfigDir(accountConfigDir(accountId), () => renameSession(event.sessionId, event.title));
         if (session?.sessionId === event.sessionId) {
           await session.rename(event.title);
         }
@@ -248,16 +295,17 @@ const handleConnection = async (ws: WebSocket) => {
           send({ type: 'error', message: 'Kies eerst een project.' });
           return;
         }
+        const claudeDir = accountConfigDir(accountId);
         try {
           if (event.type === 'save_memory') {
-            await saveMemory(cwd, event.path, event.content);
+            await saveMemory(cwd, event.path, event.content, claudeDir);
           } else if (event.type === 'permission_rule') {
-            await changeRule(cwd, event.scope, event.list, event.rule.trim(), event.remove);
+            await changeRule(cwd, event.scope, event.list, event.rule.trim(), event.remove, claudeDir);
           }
         } catch (error) {
           send({ type: 'error', message: (error as Error).message });
         }
-        send({ type: 'config', ...(await readConfig(cwd)) });
+        send({ type: 'config', ...(await readConfig(cwd, claudeDir)) });
         return;
       case 'mcp_toggle':
         await ensureSession()?.toggleMcp(event.name, event.enabled);
@@ -287,8 +335,9 @@ const handleConnection = async (ws: WebSocket) => {
           send({ type: 'subagent', toolUseId: event.toolUseId, items: [] });
           return;
         }
-        for (const agentId of await listSubagents(sessionId, { dir: cwd })) {
-          const messages = await getSubagentMessages(sessionId, agentId, { dir: cwd });
+        const claudeDir = accountConfigDir(accountId);
+        for (const agentId of await withClaudeConfigDir(claudeDir, () => listSubagents(sessionId, { dir: cwd as string }))) {
+          const messages = await withClaudeConfigDir(claudeDir, () => getSubagentMessages(sessionId, agentId, { dir: cwd as string }));
           if (messages[0]?.parent_tool_use_id === event.toolUseId) {
             send({ type: 'subagent', toolUseId: event.toolUseId, items: historyItems(messages, true) });
             return;
@@ -299,28 +348,34 @@ const handleConnection = async (ws: WebSocket) => {
       }
       case 'usage': {
         refreshAntigravityUsage();
-        const [report] = await Promise.all([refreshUsage(), refreshProviders()]);
+        const [report] = await Promise.all([refreshUsage(accountId), refreshProviders()]);
         if (!report) {
           send({ type: 'error', message: 'Usage ophalen mislukt.' });
         }
         return;
       }
-      case 'auth_status':
-        send({ type: 'auth_status', status: await authStatus() });
+      case 'auth_status': {
+        const target = accountById(event.accountId ?? accountId).id;
+        send({ type: 'auth_status', accountId: target, status: await authStatus(accountConfigDir(target)) });
         return;
-      case 'auth_login':
-        startLogin(send, event);
+      }
+      case 'auth_login': {
+        const target = accountById(event.accountId ?? accountId).id;
+        startLogin(send, event, accountConfigDir(target));
         return;
+      }
       case 'auth_code':
         sendLoginCode(event.code.trim());
         return;
       case 'auth_cancel':
         cancelLogin();
         return;
-      case 'auth_logout':
-        await authLogout();
-        send({ type: 'auth_status', status: await authStatus() });
+      case 'auth_logout': {
+        const target = accountById(event.accountId ?? accountId).id;
+        await authLogout(accountConfigDir(target));
+        send({ type: 'auth_status', accountId: target, status: await authStatus(accountConfigDir(target)) });
         return;
+      }
       case 'stop_task':
         await session?.stopTask(event.taskId);
         return;
@@ -332,13 +387,13 @@ const handleConnection = async (ws: WebSocket) => {
       case 'set_model':
         settings.model = event.model;
         await session?.setModel(event.model);
-        await saveSettings(settings);
+        await saveSettings(settings, accountId);
         send({ type: 'settings', ...settings });
         return;
       case 'set_effort':
         settings.effort = event.effort;
         await session?.setEffort(event.effort);
-        await saveSettings(settings);
+        await saveSettings(settings, accountId);
         send({ type: 'settings', ...settings });
         return;
       case 'set_provider':
@@ -356,10 +411,43 @@ const handleConnection = async (ws: WebSocket) => {
         await refreshProviders();
         await refreshModels();
         return;
+      case 'set_account':
+        explicitAccount = true;
+        await switchAccount(event.accountId, true);
+        return;
+      case 'add_account': {
+        const added = await addAccount(event.name, event.configDir);
+        const accounts = savedAccounts();
+        for (const [broadcast, getAcc] of connections) {
+          broadcast({ type: 'accounts', accounts, accountId: getAcc() });
+        }
+        send({ type: 'notice', message: `Account "${added.name}" toegevoegd (${added.configDir}).` });
+        return;
+      }
+      case 'remove_account': {
+        const accounts = await removeAccount(event.accountId);
+        if (accountId === event.accountId) {
+          await switchAccount(DEFAULT_ACCOUNT_ID, false);
+        }
+        for (const [broadcast, getAcc] of connections) {
+          const current = accounts.some((a) => a.id === getAcc()) ? getAcc() : DEFAULT_ACCOUNT_ID;
+          broadcast({ type: 'accounts', accounts, accountId: current });
+        }
+        return;
+      }
+      case 'set_auto_compact': {
+        const autoCompact = await saveAutoCompact({ enabled: event.enabled, window: event.window }, accountConfigDir(accountId));
+        for (const [broadcast, getAcc] of connections) {
+          if (getAcc() === accountId) {
+            broadcast({ type: 'auto_compact', autoCompact });
+          }
+        }
+        return;
+      }
       case 'set_mode':
         settings.mode = event.mode;
         await session?.setMode(event.mode);
-        await saveSettings(settings);
+        await saveSettings(settings, accountId);
         send({ type: 'settings', ...settings });
         return;
       case 'save_ui':
@@ -379,7 +467,7 @@ const handleConnection = async (ws: WebSocket) => {
         return;
       }
       case 'pty_start':
-        terminals.start(event.id, cwd ?? homedir(), event.cols, event.rows, event.args, event.shell);
+        terminals.start(event.id, cwd ?? homedir(), event.cols, event.rows, event.args, event.shell, accountConfigDir(accountId));
         return;
       case 'read_image': {
         // Afbeelding voor in de chat (Ctrl+klik op een pad); relatief aan de projectmap.
@@ -421,7 +509,7 @@ const handleConnection = async (ws: WebSocket) => {
       send({ type: 'error', message: error instanceof Error ? error.message : String(error) }),
     );
   });
-  connections.add(send);
+  connections.set(send, () => accountId);
   ws.on('close', () => connections.delete(send));
   ws.on('close', closeSession);
   ws.on('close', () => terminals.closeAll());
@@ -432,12 +520,15 @@ const handleConnection = async (ws: WebSocket) => {
     apiKeyPresent,
     recent: await readRecent(),
     root: getRoot(),
-    models: await allModels(),
-    limits: lastLimits,
+    models: await allModels(accountId),
+    limits: getLastLimits(accountId),
     providers: await providerStatuses(),
     providerLimits: await providerLimits(),
     tabs: savedTabs(),
     ui: savedUi(),
+    autoCompact: await readAutoCompact(accountConfigDir(accountId)),
+    accounts: savedAccounts(),
+    accountId,
     terminal: terminalAvailable,
   });
   send({ type: 'settings', ...settings });

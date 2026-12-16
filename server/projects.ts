@@ -5,7 +5,10 @@ import { access, appendFile, mkdir, readdir, readFile, realpath, rename, stat, w
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
-import type { Effort, Limits, Mode, ModelOption, ProviderId, SavedTabs, SessionSummary, UiSettings } from '../shared/protocol.js';
+import type { ClaudeAccount, Effort, Limits, Mode, ModelOption, ProviderId, SavedTabs, SessionSummary, UiSettings } from '../shared/protocol.js';
+import { defaultClaudeDir } from './config.js';
+
+export const DEFAULT_ACCOUNT_ID = 'default';
 
 const configDir = path.join(process.env.XDG_CONFIG_HOME ?? path.join(homedir(), '.config'), 'claude-ui');
 const recentFile = path.join(configDir, 'recent.json');
@@ -18,7 +21,33 @@ const defaultRoot = () => {
   return existsSync(github) ? github : homedir();
 };
 
-type Config = { root?: string; model?: string | null; effort?: Effort | null; mode?: Mode | null; tabs?: SavedTabs; limits?: Limits; contextMax?: number; duplicateConnectors?: string[]; ui?: UiSettings; geminiUsage?: { date: string; count: number }; geminiDailyCap?: number; providers?: Partial<Record<ProviderId, boolean>>; antigravityModels?: { slug: string; label: string }[] };
+type AccountState = {
+  model?: string | null;
+  effort?: Effort | null;
+  mode?: Mode | null;
+  limits?: Limits;
+  contextMax?: number;
+  duplicateConnectors?: string[];
+};
+
+type Config = {
+  root?: string;
+  model?: string | null;
+  effort?: Effort | null;
+  mode?: Mode | null;
+  tabs?: SavedTabs;
+  limits?: Limits;
+  contextMax?: number;
+  duplicateConnectors?: string[];
+  ui?: UiSettings;
+  geminiUsage?: { date: string; count: number };
+  geminiDailyCap?: number;
+  providers?: Partial<Record<ProviderId, boolean>>;
+  antigravityModels?: { slug: string; label: string }[];
+  accounts?: ClaudeAccount[];
+  projectAccounts?: Record<string, string>;
+  accountState?: Record<string, AccountState>;
+};
 
 const readConfig = (): Config => {
   try {
@@ -47,18 +76,135 @@ const writeConfig = async (update: Config) => {
   await writeFile(configFile, JSON.stringify({ ...readConfig(), ...update }, null, 2));
 };
 
-/** Laatst gekozen model, effort en permissiemodus; null = de standaard van Claude Code. */
-export const savedSettings = () => {
-  const config = readConfig();
-  return { model: config.model ?? null, effort: config.effort ?? null, mode: config.mode ?? null };
+const resolveHome = (dir: string) => path.resolve(dir.replace(/^~(?=$|\/)/, homedir()));
+
+export const savedAccounts = (): ClaudeAccount[] => {
+  const list = readConfig().accounts ?? [];
+  const hasDefault = list.some((a) => a.id === DEFAULT_ACCOUNT_ID);
+  const fallback: ClaudeAccount = { id: DEFAULT_ACCOUNT_ID, name: 'Standaard', configDir: defaultClaudeDir() };
+  return hasDefault ? list : [fallback, ...list];
 };
 
-export const saveSettings = ({ model, effort, mode }: { model: string | null; effort: Effort | null; mode: Mode | null }) => writeConfig({ model, effort, mode });
+export const accountById = (id?: string): ClaudeAccount => {
+  const accounts = savedAccounts();
+  return accounts.find((a) => a.id === id) ?? accounts[0];
+};
+
+export const accountConfigDir = (id?: string) => accountById(id).configDir;
+
+export const addAccount = async (name: string, rawConfigDir?: string): Promise<ClaudeAccount> => {
+  const trimmed = name.trim();
+  if (!trimmed) {
+    throw new Error('Geef het account een naam.');
+  }
+  const slug = trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'account';
+  const existing = savedAccounts();
+  let id = slug;
+  for (let i = 2; existing.some((a) => a.id === id); i++) {
+    id = `${slug}-${i}`;
+  }
+  const configDir = rawConfigDir?.trim() ? resolveHome(rawConfigDir.trim()) : path.join(homedir(), `.claude-${id}`);
+  if (existing.some((a) => path.resolve(a.configDir) === path.resolve(configDir))) {
+    throw new Error(`Er bestaat al een account voor ${configDir}.`);
+  }
+  await mkdir(configDir, { recursive: true });
+  const account: ClaudeAccount = { id, name: trimmed, configDir };
+  await writeConfig({ accounts: [...existing, account] });
+  return account;
+};
+
+export const removeAccount = async (id: string): Promise<ClaudeAccount[]> => {
+  if (id === DEFAULT_ACCOUNT_ID) {
+    throw new Error('Het standaardaccount kan niet worden verwijderd.');
+  }
+  const config = readConfig();
+  const accounts = savedAccounts().filter((a) => a.id !== id);
+  const projectAccounts = Object.fromEntries(Object.entries(config.projectAccounts ?? {}).filter(([, acc]) => acc !== id));
+  const accountState = { ...(config.accountState ?? {}) };
+  delete accountState[id];
+  const activeHelper = helpers.get(id);
+  if (activeHelper) {
+    helpers.delete(id);
+    activeHelper.q.close();
+  }
+  modelsPromises.delete(id);
+  await writeConfig({ accounts, projectAccounts, accountState });
+  return accounts;
+};
+
+export const projectAccount = (cwd: string): string | undefined => {
+  const id = readConfig().projectAccounts?.[path.resolve(cwd)];
+  return id && savedAccounts().some((a) => a.id === id) ? id : undefined;
+};
+
+export const setProjectAccount = async (cwd: string, accountId: string) => {
+  const projectAccounts = { ...(readConfig().projectAccounts ?? {}), [path.resolve(cwd)]: accountId };
+  await writeConfig({ projectAccounts });
+};
+
+const readAccountState = (accountId = DEFAULT_ACCOUNT_ID): AccountState => {
+  const config = readConfig();
+  const state = config.accountState?.[accountId];
+  if (state) {
+    return state;
+  }
+  if (accountId === DEFAULT_ACCOUNT_ID) {
+    return {
+      model: config.model,
+      effort: config.effort,
+      mode: config.mode,
+      limits: config.limits,
+      contextMax: config.contextMax,
+      duplicateConnectors: config.duplicateConnectors,
+    };
+  }
+  return {};
+};
+
+const writeAccountState = async (accountId: string, update: Partial<AccountState>) => {
+  const config = readConfig();
+  const next = { ...readAccountState(accountId), ...update };
+  const accountState = { ...(config.accountState ?? {}), [accountId]: next };
+  await writeConfig({
+    accountState,
+    ...(accountId === DEFAULT_ACCOUNT_ID ? update : {}),
+  });
+};
+
+let envQueue: Promise<unknown> = Promise.resolve();
+
+/** Voert SDK-acties op schijf uit met tijdelijk CLAUDE_CONFIG_DIR voor dit account (geserialiseerd tussen tabs). */
+export const withClaudeConfigDir = <T>(configDir: string, fn: () => Promise<T>): Promise<T> => {
+  const run = envQueue.then(async () => {
+    const prev = process.env.CLAUDE_CONFIG_DIR;
+    process.env.CLAUDE_CONFIG_DIR = configDir;
+    try {
+      return await fn();
+    } finally {
+      if (prev === undefined) {
+        delete process.env.CLAUDE_CONFIG_DIR;
+      } else {
+        process.env.CLAUDE_CONFIG_DIR = prev;
+      }
+    }
+  });
+  envQueue = run.catch(() => undefined);
+  return run;
+};
+
+/** Laatst gekozen model, effort en permissiemodus; null = de standaard van Claude Code. */
+export const savedSettings = (accountId = DEFAULT_ACCOUNT_ID) => {
+  const state = readAccountState(accountId);
+  return { model: state.model ?? null, effort: state.effort ?? null, mode: state.mode ?? null };
+};
+
+export const saveSettings = ({ model, effort, mode }: { model: string | null; effort: Effort | null; mode: Mode | null }, accountId = DEFAULT_ACCOUNT_ID) =>
+  writeAccountState(accountId, { model, effort, mode });
 
 /** Open tabbladen, zodat de app ze na een herstart terugzet. */
 /** Laatst bekende abonnementslimieten; de SDK meldt ze pas bij de eerste beurt, zo zijn ze direct zichtbaar. */
-export const savedLimits = (): Limits => readConfig().limits ?? {};
-export const saveLimits = (limits: Limits) => writeConfig({ limits });
+export const savedLimits = (accountId = DEFAULT_ACCOUNT_ID): Limits => readAccountState(accountId).limits ?? {};
+export const saveLimits = (limits: Limits, accountId = DEFAULT_ACCOUNT_ID) => writeAccountState(accountId, { limits });
 
 /** Aantal Gemini-aanroepen van vandaag (de CLI meldt zijn quotum niet) en het dagmaximum; standaard 1000, de gratis Google-login. */
 export const savedGeminiUsage = () => ({ usage: readConfig().geminiUsage, cap: readConfig().geminiDailyCap ?? 1000 });
@@ -73,38 +219,38 @@ export const savedAntigravityModels = () => readConfig().antigravityModels ?? []
 export const saveAntigravityModels = (antigravityModels: { slug: string; label: string }[]) => writeConfig({ antigravityModels });
 
 /** Grootte van het contextvenster zoals Claude Code die laatst meldde; om ctx-% van een hervatte sessie te schatten. */
-export const savedContextMax = () => readConfig().contextMax;
-export const saveContextMax = (contextMax: number) => writeConfig({ contextMax });
+export const savedContextMax = (accountId = DEFAULT_ACCOUNT_ID) => readAccountState(accountId).contextMax;
+export const saveContextMax = (contextMax: number, accountId = DEFAULT_ACCOUNT_ID) => writeAccountState(accountId, { contextMax });
 
 /**
  * claude.ai-connectors met dezelfde URL als een MCP-server uit een plugin (bv. "claude.ai Slack" naast plugin:slack).
  * Claude Code houdt er één over; de CLI kiest de plugin, maar via de SDK wint de connector, en die is
  * daar vaak niet ingelogd. Door de connector uit te zetten werkt het in de app zoals in de terminal.
  */
-export const duplicateConnectors = () => readConfig().duplicateConnectors ?? [];
+export const duplicateConnectors = (accountId = DEFAULT_ACCOUNT_ID) => readAccountState(accountId).duplicateConnectors ?? [];
 
 const urlOf = (config: unknown) => (config as { url?: string } | undefined)?.url;
 
 /** Bepaalt de dubbele connectors opnieuw (plugin-servers staan er alleen direct na het starten in). */
-export const detectDuplicateConnectors = async () => {
-  const { q } = helperQuery();
+export const detectDuplicateConnectors = async (accountId = DEFAULT_ACCOUNT_ID) => {
+  const { q } = helperQuery(accountId);
   await q.initializationResult();
   const pluginUrls = new Set(
     (await q.mcpServerStatus()).filter((s) => s.name.startsWith('plugin:')).flatMap((s) => urlOf(s.config) ?? []),
   );
   if (pluginUrls.size === 0) {
-    return duplicateConnectors();
+    return duplicateConnectors(accountId);
   }
   for (let i = 0; i < 10; i++) {
     await new Promise((r) => setTimeout(r, 1000));
     const connectors = (await q.mcpServerStatus()).filter((s) => s.name.startsWith('claude.ai '));
     if (connectors.length > 0) {
       const duplicates = connectors.filter((s) => pluginUrls.has(urlOf(s.config) ?? '')).map((s) => s.name);
-      await writeConfig({ duplicateConnectors: duplicates });
+      await writeAccountState(accountId, { duplicateConnectors: duplicates });
       return duplicates;
     }
   }
-  return duplicateConnectors();
+  return duplicateConnectors(accountId);
 };
 
 /** Weergave-instellingen (dekking, zijbalk); in de backend omdat de poort, en dus de opslag van het venster, per start wisselt. */
@@ -200,7 +346,7 @@ export const listFolder = async (dir: string) => {
   return { path: resolved, parent, dirs: dirs.sort((a, b) => a.name.localeCompare(b.name)) };
 };
 
-const claudeProjects = path.join(homedir(), '.claude', 'projects');
+const claudeProjectsOf = (accountId = DEFAULT_ACCOUNT_ID) => path.join(accountConfigDir(accountId), 'projects');
 
 const projectDirName = (dir: string) => {
   const name = dir.replace(/[^a-zA-Z0-9]/g, '-');
@@ -216,10 +362,11 @@ const projectDirName = (dir: string) => {
 
 // Zoals Claude Code zelf een gesprek verhuist bij `cd`: transcript en subagent-map naar de projectmap van de nieuwe
 // cwd, plus een `relocated`-regel; listSessions leest de cwd daaruit (anders uit de eerste regel, dus de oude map).
-export const moveSession = async (sessionId: string, cwd: string) => {
+export const moveSession = async (sessionId: string, cwd: string, accountId = DEFAULT_ACCOUNT_ID) => {
+  const claudeProjects = claudeProjectsOf(accountId);
   const real = await realpath(cwd);
   const target = path.join(claudeProjects, projectDirName(real));
-  const source = (await readdir(claudeProjects))
+  const source = (await readdir(claudeProjects).catch(() => []))
     .map((dir) => path.join(claudeProjects, dir))
     .find((dir) => existsSync(path.join(dir, `${sessionId}.jsonl`)));
   if (!source) {
@@ -267,12 +414,13 @@ const cwdFromTranscript = async (file: string) => {
   return undefined;
 };
 
-const withCwd = async <T extends { sessionId: string; cwd?: string }>(sessions: T[]) => {
+const withCwd = async <T extends { sessionId: string; cwd?: string }>(sessions: T[], accountId = DEFAULT_ACCOUNT_ID) => {
   const missing = sessions.filter((s) => !s.cwd);
   if (missing.length === 0) {
     return sessions;
   }
-  const dirs = await readdir(claudeProjects);
+  const claudeProjects = claudeProjectsOf(accountId);
+  const dirs = await readdir(claudeProjects).catch(() => []);
   await Promise.all(
     missing.map(async (s) => {
       const dir = dirs.find((d) => existsSync(path.join(claudeProjects, d, `${s.sessionId}.jsonl`)));
@@ -286,10 +434,11 @@ const withCwd = async <T extends { sessionId: string; cwd?: string }>(sessions: 
 
 // Sessies binnen de standaardmap of in een recent geopende map; `repo` is de naam van het project,
 // zodat sessies in submappen bij hun repo staan.
-export const allSessions = async (): Promise<SessionSummary[]> => {
+export const allSessions = async (accountId = DEFAULT_ACCOUNT_ID): Promise<SessionSummary[]> => {
   const recent = await readRecent();
   const known = (dir: string) => isWithinRoot(dir) || recent.some((r) => dir === r || dir.startsWith(r + path.sep));
-  return (await withCwd(await listSessions({ limit: 500 })))
+  const listed = await withClaudeConfigDir(accountConfigDir(accountId), () => listSessions({ limit: 500 }));
+  return (await withCwd(listed, accountId))
     .filter((s) => !s.archived && s.cwd && known(s.cwd))
     .sort((a, b) => b.lastModified - a.lastModified)
     .map((s) => ({
@@ -303,15 +452,16 @@ export const allSessions = async (): Promise<SessionSummary[]> => {
 };
 
 type Helper = { q: Query; ask: (prompt: string) => Promise<SDKResultMessage> };
-let helper: Helper | null = null;
+const helpers = new Map<string, Helper>();
 
 /**
- * Eén doorlopend hulpproces voor modellen, connectors en /usage: elk los query() is een nieuw Claude Code-proces
+ * Eén doorlopend hulpproces per account voor modellen, connectors en /usage: elk los query() is een nieuw Claude Code-proces
  * dat als sessie telt en alle MCP-servers opnieuw verbindt. Valt het weg, dan start de volgende aanvraag een nieuw.
  */
-export const helperQuery = (): Helper => {
-  if (helper) {
-    return helper;
+export const helperQuery = (accountId = DEFAULT_ACCOUNT_ID): Helper => {
+  const existing = helpers.get(accountId);
+  if (existing) {
+    return existing;
   }
   const prompts = new EventEmitter();
   // Nu al luisteren: de SDK leest de prompt pas later, en een eerdere prompt zou anders verloren gaan.
@@ -323,7 +473,7 @@ export const helperQuery = (): Helper => {
         yield { type: 'user', parent_tool_use_id: null, message: { role: 'user', content } } as SDKUserMessage;
       }
     })(),
-    options: { cwd: homedir(), env: { ...process.env }, settingSources: ['user'], persistSession: false },
+    options: { cwd: homedir(), env: { ...process.env, CLAUDE_CONFIG_DIR: accountConfigDir(accountId) }, settingSources: ['user'], persistSession: false },
   });
   // Claude Code beantwoordt prompts op volgorde, dus elk result hoort bij de oudste wachtende aanvraag.
   const waiting: { resolve: (result: SDKResultMessage) => void; reject: (error: Error) => void }[] = [];
@@ -335,7 +485,7 @@ export const helperQuery = (): Helper => {
         prompts.emit('prompt', prompt);
       }),
   };
-  helper = current;
+  helpers.set(accountId, current);
   void (async () => {
     for await (const message of q) {
       if (message.type === 'result') {
@@ -345,8 +495,8 @@ export const helperQuery = (): Helper => {
   })()
     .catch(() => undefined)
     .finally(() => {
-      if (helper === current) {
-        helper = null;
+      if (helpers.get(accountId) === current) {
+        helpers.delete(accountId);
       }
       for (const w of waiting.splice(0)) {
         w.reject(new Error('Hulpproces van Claude Code is gestopt.'));
@@ -355,16 +505,20 @@ export const helperQuery = (): Helper => {
   return current;
 };
 
-let modelsPromise: Promise<ModelOption[]> | null = null;
-export const availableModels = () => {
-  modelsPromise ??= (async () =>
-    (await helperQuery().q.supportedModels()).map((m) => ({
-      value: m.value,
-      label: m.displayName,
-      efforts: m.supportedEffortLevels ?? [],
-    })))().catch(() => {
-    modelsPromise = null;
-    return [];
-  });
-  return modelsPromise;
+const modelsPromises = new Map<string, Promise<ModelOption[]>>();
+export const availableModels = (accountId = DEFAULT_ACCOUNT_ID) => {
+  let promise = modelsPromises.get(accountId);
+  if (!promise) {
+    promise = (async () =>
+      (await helperQuery(accountId).q.supportedModels()).map((m) => ({
+        value: m.value,
+        label: m.displayName,
+        efforts: m.supportedEffortLevels ?? [],
+      })))().catch(() => {
+      modelsPromises.delete(accountId);
+      return [];
+    });
+    modelsPromises.set(accountId, promise);
+  }
+  return promise;
 };

@@ -71,8 +71,8 @@ export const parseUsage = (text: string): UsageReport => {
   return { windows, sections, notes, fetchedAt: Date.now(), raw: text };
 };
 
-export const fetchUsage = async (): Promise<UsageReport | null> => {
-  const helper = helperQuery();
+export const fetchUsage = async (accountId?: string): Promise<UsageReport | null> => {
+  const helper = helperQuery(accountId);
   const usage = helper.ask('/usage');
   // Direct erachter in de wachtrij: anders groeit de context per check door tot auto-compact, en dat kost wel tokens.
   void helper.ask('/clear').catch(() => undefined);

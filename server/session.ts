@@ -28,13 +28,23 @@ import { AUTO_MODEL } from '../shared/protocol.js';
 import { compactBashOutput } from './bashOutput.js';
 import { providerOf } from './providers/catalog.js';
 import { assistantBlocks, toolResults, toolSummary } from './mapMessages.js';
-import { duplicateConnectors, saveContextMax, saveLimits, savedContextMax, savedLimits, savedUi } from './projects.js';
+import { accountConfigDir, DEFAULT_ACCOUNT_ID, duplicateConnectors, saveContextMax, saveLimits, savedContextMax, savedLimits, savedUi } from './projects.js';
 
-// Laatst bekende abonnementslimieten, gedeeld over verbindingen zodat ze direct zichtbaar zijn.
-export let lastLimits: Limits = savedLimits();
-export const setLastLimits = (limits: Limits) => {
-  lastLimits = { ...lastLimits, ...Object.fromEntries(Object.entries(limits).filter(([, v]) => v)) };
-  void saveLimits(lastLimits);
+// Laatst bekende abonnementslimieten per account, gedeeld over verbindingen zodat ze direct zichtbaar zijn.
+const limitsByAccount = new Map<string, Limits>();
+export const getLastLimits = (accountId = DEFAULT_ACCOUNT_ID): Limits => {
+  const cached = limitsByAccount.get(accountId);
+  if (cached) {
+    return cached;
+  }
+  const saved = savedLimits(accountId);
+  limitsByAccount.set(accountId, saved);
+  return saved;
+};
+export const setLastLimits = (limits: Limits, accountId = DEFAULT_ACCOUNT_ID) => {
+  const next = { ...getLastLimits(accountId), ...Object.fromEntries(Object.entries(limits).filter(([, v]) => v)) };
+  limitsByAccount.set(accountId, next);
+  void saveLimits(next, accountId);
 };
 
 type RateLimitWindow = { utilization?: number; resetsAt?: number };
@@ -169,6 +179,7 @@ export class ClaudeSession {
     private readonly settings: Settings,
     private readonly send: Send,
     private readonly onTurnDone: () => void,
+    private readonly accountId = DEFAULT_ACCOUNT_ID,
   ) {
     this.sessionId = resume;
     this.usageTotals = resume ? null : { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 };
@@ -182,7 +193,7 @@ export class ClaudeSession {
         // CLAUDE_UI: je eigen hooks (bv. meldingen) kunnen hiermee overslaan; de app meldt zelf.
         // CLAUDE_CODE_ARTIFACT: de CLI zet de Artifact-tool in SDK-sessies standaard uit ("sdk_default_off");
         // vóór de spread zodat een eigen CLAUDE_CODE_ARTIFACT=0 (net als in de terminal) hem uit laat.
-        env: { CLAUDE_CODE_ARTIFACT: '1', ...process.env, CLAUDE_UI: '1' },
+        env: { CLAUDE_CODE_ARTIFACT: '1', ...process.env, CLAUDE_CONFIG_DIR: accountConfigDir(accountId), CLAUDE_UI: '1' },
         includePartialMessages: true,
         promptSuggestions: savedUi().promptSuggestions,
         permissionMode: settings.mode ?? undefined,
@@ -190,7 +201,7 @@ export class ClaudeSession {
         allowDangerouslySkipPermissions: true,
         settingSources: ['user', 'project', 'local'],
         skills: 'all',
-        settings: { deniedMcpServers: duplicateConnectors().map((serverName) => ({ serverName })) },
+        settings: { deniedMcpServers: duplicateConnectors(accountId).map((serverName) => ({ serverName })) },
         abortController: this.abort,
         // Het takenpaneel heeft een stopknop per taak; daardoor stopt Esc alleen de beurt en laat het
         // achtergrond-agents en -scripts doorlopen (zonder deze vlag stopt de CLI ze allemaal).
@@ -618,18 +629,23 @@ export class ClaudeSession {
   private async sendContext() {
     const usage = await this.q.getContextUsage().catch(() => null);
     if (usage) {
-      if (usage.maxTokens && usage.maxTokens !== savedContextMax()) {
-        void saveContextMax(usage.maxTokens);
+      // Gebruik de auto-compact-drempel wanneer auto-compact aan staat, zodat de balk het moment van compacten toont.
+      const effectiveMax = usage.isAutoCompactEnabled && usage.autoCompactThreshold ? usage.autoCompactThreshold : usage.maxTokens;
+      if (effectiveMax && effectiveMax !== savedContextMax(this.accountId)) {
+        void saveContextMax(effectiveMax, this.accountId);
       }
+      const percentage = effectiveMax ? Math.min(100, Math.round((usage.totalTokens / effectiveMax) * 100)) : Math.min(100, Math.round(usage.percentage));
       const servers = new Map<string, number>();
       for (const tool of usage.mcpTools.filter((t) => t.isLoaded !== false)) {
         servers.set(tool.serverName, (servers.get(tool.serverName) ?? 0) + tool.tokens);
       }
       this.send({
         type: 'context',
-        percentage: Math.min(100, Math.round(usage.percentage)),
+        percentage,
         totalTokens: usage.totalTokens,
         maxTokens: usage.maxTokens,
+        autoCompactThreshold: usage.autoCompactThreshold,
+        autoCompactEnabled: usage.isAutoCompactEnabled,
         breakdown: {
           categories: usage.categories
             .filter((c) => c.kind === 'used' && c.id !== 'messages' && c.tokens > 0)
@@ -752,8 +768,8 @@ export class ClaudeSession {
         }
         const totals = { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 };
         for (const model of Object.values(message.modelUsage ?? {})) {
-          if (model.contextWindow && model.contextWindow > (savedContextMax() ?? 0)) {
-            void saveContextMax(model.contextWindow);
+          if (model.contextWindow && !savedContextMax(this.accountId)) {
+            void saveContextMax(model.contextWindow, this.accountId);
           }
           totals.input += model.inputTokens;
           totals.output += model.outputTokens;
@@ -808,12 +824,13 @@ export class ClaudeSession {
       case 'rate_limit_event': {
         const info = message.rate_limit_info as { unifiedWindows?: Record<string, RateLimitWindow> };
         const windows = info.unifiedWindows ?? {};
-        lastLimits = {
-          fiveHour: toWindow(windows.five_hour) ?? lastLimits.fiveHour,
-          sevenDay: toWindow(windows.seven_day) ?? lastLimits.sevenDay,
+        const prev = getLastLimits(this.accountId);
+        const next: Limits = {
+          fiveHour: toWindow(windows.five_hour) ?? prev.fiveHour,
+          sevenDay: toWindow(windows.seven_day) ?? prev.sevenDay,
         };
-        this.send({ type: 'limits', limits: lastLimits });
-        void saveLimits(lastLimits);
+        setLastLimits(next, this.accountId);
+        this.send({ type: 'limits', limits: next });
         return;
       }
       case 'prompt_suggestion':

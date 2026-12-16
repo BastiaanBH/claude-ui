@@ -90,6 +90,7 @@ const TokenList = ({ title, items, max }: { title: string; items: TokenCount[]; 
 const ContextCosts = () => {
   const context = useStore((s) => s.context);
   const breakdown = context?.breakdown;
+  const effectiveMax = context?.autoCompactEnabled && context.autoCompactThreshold ? context.autoCompactThreshold : (context?.maxTokens ?? 0);
   return (
     <>
       <h3 className={`${styles.heading} ${styles.contextHeading}`}>Vaste contextkosten van deze chat</h3>
@@ -97,9 +98,9 @@ const ContextCosts = () => {
         <p className={styles.empty}>Zichtbaar na de eerste beurt in deze chat.</p>
       ) : (
         <>
-          <TokenList title="Per onderdeel" items={breakdown.categories} max={context.maxTokens} />
-          <TokenList title="MCP-servers (geladen tools)" items={breakdown.mcpServers} max={context.maxTokens} />
-          <TokenList title="CLAUDE.md en geheugen" items={breakdown.memoryFiles} max={context.maxTokens} />
+          <TokenList title="Per onderdeel" items={breakdown.categories} max={effectiveMax} />
+          <TokenList title="MCP-servers (geladen tools)" items={breakdown.mcpServers} max={effectiveMax} />
+          <TokenList title="CLAUDE.md en geheugen" items={breakdown.memoryFiles} max={effectiveMax} />
         </>
       )}
     </>

@@ -142,3 +142,19 @@
   font-family: var(--font-mono);
   white-space: nowrap;
 }
+
+.accountForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ruimte-2);
+  align-items: center;
+  padding-top: var(--ruimte-2);
+}
+
+.accountInput {
+  @include stijl.invoer;
+  flex: 1 1 140px;
+  min-width: 0;
+  padding: 6px 10px;
+  font-size: var(--tekst-sm);
+}
