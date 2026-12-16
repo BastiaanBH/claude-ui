@@ -60,9 +60,11 @@
   }
 }
 
-// Menu/popover boven de inhoud (frosted glass hoogte 3).
+// Menu/popover boven de inhoud: ondoorzichtig vlak zodat tekst eronder niet doorschemert.
 @mixin popover {
-  @include glas(true);
+  background: var(--hoogte-3-vlak);
+  border: 1px solid var(--hoogte-3-rand);
+  box-shadow: var(--schaduw-glas);
   border-radius: var(--vorm-lg);
 }
 

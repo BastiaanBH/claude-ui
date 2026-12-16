@@ -1,12 +1,12 @@
 import { listSessions, query, type Query, type SDKResultMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { EventEmitter, on } from 'node:events';
 import { constants, createReadStream, existsSync, readFileSync } from 'node:fs';
-import { access, appendFile, mkdir, readdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises';
+import { access, appendFile, cp, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
-import type { ClaudeAccount, Effort, Limits, Mode, ModelOption, ProviderId, SavedTabs, SessionSummary, UiSettings } from '../shared/protocol.js';
-import { defaultClaudeDir } from './config.js';
+import type { AdvisorModel, ClaudeAccount, Effort, Limits, Mode, ModelOption, ProviderId, SavedTabs, SessionSummary, UiSettings } from '../shared/protocol.js';
+import { claudeEnv, defaultClaudeDir, isHomeClaudeDir, readAdvisorSync } from './config.js';
 
 export const DEFAULT_ACCOUNT_ID = 'default';
 
@@ -24,6 +24,7 @@ const defaultRoot = () => {
 type AccountState = {
   model?: string | null;
   effort?: Effort | null;
+  advisor?: AdvisorModel | null;
   mode?: Mode | null;
   limits?: Limits;
   contextMax?: number;
@@ -34,6 +35,7 @@ type Config = {
   root?: string;
   model?: string | null;
   effort?: Effort | null;
+  advisor?: AdvisorModel | null;
   mode?: Mode | null;
   tabs?: SavedTabs;
   limits?: Limits;
@@ -113,6 +115,63 @@ export const addAccount = async (name: string, rawConfigDir?: string): Promise<C
   return account;
 };
 
+export const updateAccount = async (
+  id: string,
+  options: { name: string; configDir?: string; moveFiles?: boolean },
+): Promise<{ account: ClaudeAccount; dirChanged: boolean }> => {
+  const trimmed = options.name.trim();
+  if (!trimmed) {
+    throw new Error('Geef het account een naam.');
+  }
+  const existing = savedAccounts();
+  const current = existing.find((a) => a.id === id);
+  if (!current) {
+    throw new Error('Account niet gevonden.');
+  }
+  const fallbackDir = id === DEFAULT_ACCOUNT_ID ? defaultClaudeDir() : path.join(homedir(), `.claude-${id}`);
+  const nextDir = options.configDir?.trim() ? resolveHome(options.configDir.trim()) : fallbackDir;
+  if (existing.some((a) => a.id !== id && path.resolve(a.configDir) === path.resolve(nextDir))) {
+    throw new Error(`Er bestaat al een account voor ${nextDir}.`);
+  }
+  const dirChanged = path.resolve(current.configDir) !== path.resolve(nextDir);
+  if (dirChanged) {
+    const activeHelper = helpers.get(id);
+    if (activeHelper) {
+      helpers.delete(id);
+      activeHelper.q.close();
+    }
+    modelsPromises.delete(id);
+    if (options.moveFiles) {
+      if (isHomeClaudeDir(current.configDir)) {
+        throw new Error('De standaardmap ~/.claude wordt ook door de CLI gebruikt en kan niet worden verplaatst; vink meeverhuizen uit om naar een andere map te verwijzen.');
+      }
+      const targetEntries = await readdir(nextDir).catch(() => null);
+      if (targetEntries && targetEntries.length > 0) {
+        throw new Error(`Doelmap ${nextDir} bestaat al en is niet leeg; vink meeverhuizen uit om ernaar te verwijzen.`);
+      }
+      if (existsSync(current.configDir)) {
+        await mkdir(path.dirname(nextDir), { recursive: true });
+        if (targetEntries) {
+          await rm(nextDir, { recursive: true });
+        }
+        await rename(current.configDir, nextDir).catch(async (err: NodeJS.ErrnoException) => {
+          if (err.code !== 'EXDEV') throw err;
+          await cp(current.configDir, nextDir, { recursive: true });
+          await rm(current.configDir, { recursive: true, force: true });
+        });
+      } else {
+        await mkdir(nextDir, { recursive: true });
+      }
+    } else {
+      await mkdir(nextDir, { recursive: true });
+    }
+  }
+  const updated: ClaudeAccount = { id, name: trimmed, configDir: nextDir };
+  const accounts = existing.map((a) => (a.id === id ? updated : a));
+  await writeConfig({ accounts });
+  return { account: updated, dirChanged };
+};
+
 export const removeAccount = async (id: string): Promise<ClaudeAccount[]> => {
   if (id === DEFAULT_ACCOUNT_ID) {
     throw new Error('Het standaardaccount kan niet worden verwijderd.');
@@ -152,6 +211,7 @@ const readAccountState = (accountId = DEFAULT_ACCOUNT_ID): AccountState => {
     return {
       model: config.model,
       effort: config.effort,
+      advisor: config.advisor,
       mode: config.mode,
       limits: config.limits,
       contextMax: config.contextMax,
@@ -177,7 +237,11 @@ let envQueue: Promise<unknown> = Promise.resolve();
 export const withClaudeConfigDir = <T>(configDir: string, fn: () => Promise<T>): Promise<T> => {
   const run = envQueue.then(async () => {
     const prev = process.env.CLAUDE_CONFIG_DIR;
-    process.env.CLAUDE_CONFIG_DIR = configDir;
+    if (isHomeClaudeDir(configDir)) {
+      delete process.env.CLAUDE_CONFIG_DIR;
+    } else {
+      process.env.CLAUDE_CONFIG_DIR = configDir;
+    }
     try {
       return await fn();
     } finally {
@@ -192,14 +256,17 @@ export const withClaudeConfigDir = <T>(configDir: string, fn: () => Promise<T>):
   return run;
 };
 
-/** Laatst gekozen model, effort en permissiemodus; null = de standaard van Claude Code. */
+/** Laatst gekozen model, effort, advisor en permissiemodus; null = de standaard van Claude Code. */
 export const savedSettings = (accountId = DEFAULT_ACCOUNT_ID) => {
   const state = readAccountState(accountId);
-  return { model: state.model ?? null, effort: state.effort ?? null, mode: state.mode ?? null };
+  const advisor = readAdvisorSync(accountConfigDir(accountId)) ?? state.advisor ?? null;
+  return { model: state.model ?? null, effort: state.effort ?? null, mode: state.mode ?? null, advisor };
 };
 
-export const saveSettings = ({ model, effort, mode }: { model: string | null; effort: Effort | null; mode: Mode | null }, accountId = DEFAULT_ACCOUNT_ID) =>
-  writeAccountState(accountId, { model, effort, mode });
+export const saveSettings = (
+  { model, effort, mode, advisor }: { model: string | null; effort: Effort | null; mode: Mode | null; advisor: AdvisorModel | null },
+  accountId = DEFAULT_ACCOUNT_ID,
+) => writeAccountState(accountId, { model, effort, mode, advisor });
 
 /** Open tabbladen, zodat de app ze na een herstart terugzet. */
 /** Laatst bekende abonnementslimieten; de SDK meldt ze pas bij de eerste beurt, zo zijn ze direct zichtbaar. */
@@ -473,7 +540,7 @@ export const helperQuery = (accountId = DEFAULT_ACCOUNT_ID): Helper => {
         yield { type: 'user', parent_tool_use_id: null, message: { role: 'user', content } } as SDKUserMessage;
       }
     })(),
-    options: { cwd: homedir(), env: { ...process.env, CLAUDE_CONFIG_DIR: accountConfigDir(accountId) }, settingSources: ['user'], persistSession: false },
+    options: { cwd: homedir(), env: claudeEnv(accountConfigDir(accountId)), settingSources: ['user'], persistSession: false },
   });
   // Claude Code beantwoordt prompts op volgorde, dus elk result hoort bij de oudste wachtende aanvraag.
   const waiting: { resolve: (result: SDKResultMessage) => void; reject: (error: Error) => void }[] = [];

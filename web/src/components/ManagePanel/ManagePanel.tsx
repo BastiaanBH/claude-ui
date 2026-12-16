@@ -1,12 +1,13 @@
-import { LogIn, RefreshCw, Search } from 'lucide-react';
+import { LogIn, RefreshCw, Search, Settings2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { insertInComposer, openTerminal, refreshMcpAfterLogin, send, setManageOpen, useApp, useStore } from '../../store';
+import { HooksSection, MemorySection, RulesSection } from '../ConfigPanel/ConfigPanel';
 import Dialog from '../ui/Dialog';
 import Pill, { PillTone } from '../ui/Pill';
 import { Icoonknop, Knop, Schakelaar, Segmentbalk, Zoekveld } from '../../vertex';
 import styles from './ManagePanel.module.scss';
 
-type Section = 'mcp' | 'commands' | 'agents';
+type Section = 'mcp' | 'commands' | 'agents' | 'memory' | 'permissions' | 'hooks';
 
 const MCP_TONE: Record<string, PillTone> = {
   connected: 'done',
@@ -25,6 +26,7 @@ const MCP_LABEL: Record<string, string> = {
 
 const ManagePanel = () => {
   const manage = useStore((s) => s.manage);
+  const config = useApp((s) => s.config);
   const terminalAvailable = useApp((s) => s.terminalAvailable);
 
   // claude.ai-connectors log je in op claude.ai; andere servers via /mcp in Claude Code (de ingebouwde terminal).
@@ -38,9 +40,11 @@ const ManagePanel = () => {
   };
   const [section, setSection] = useState<Section>(useApp.getState().manageSection);
   const [filter, setFilter] = useState('');
+  const isConfigSection = section === 'memory' || section === 'permissions' || section === 'hooks';
 
   useEffect(() => {
     send({ type: 'manage' });
+    send({ type: 'config' });
   }, []);
 
   const term = filter.trim().toLowerCase();
@@ -53,7 +57,16 @@ const ManagePanel = () => {
   };
 
   return (
-    <Dialog title="Beheer" onClose={() => setManageOpen(false)}>
+    <Dialog
+      title={
+        <>
+          <Settings2 size={20} />
+          Projectbeheer
+        </>
+      }
+      onClose={() => setManageOpen(false)}
+      wide
+    >
       <div className={styles.tabs}>
         <Segmentbalk
           label="Onderdeel"
@@ -61,16 +74,25 @@ const ManagePanel = () => {
             { waarde: 'mcp', label: 'MCP-servers' },
             { waarde: 'commands', label: 'Commands & skills' },
             { waarde: 'agents', label: 'Agents' },
+            { waarde: 'memory', label: 'Geheugen' },
+            { waarde: 'permissions', label: 'Toestemmingen' },
+            { waarde: 'hooks', label: 'Hooks' },
           ]}
           waarde={section}
           onKies={(waarde) => setSection(waarde as Section)}
         />
-        <Icoonknop maat={32} aria-label="Vernieuwen" title="Vernieuwen" onClick={() => send({ type: 'manage' })}>
+        <Icoonknop
+          maat={32}
+          aria-label="Vernieuwen"
+          title="Vernieuwen"
+          onClick={() => send({ type: isConfigSection ? 'config' : 'manage' })}
+        >
           <RefreshCw size={16} />
         </Icoonknop>
       </div>
 
-      {!manage && <p className={styles.empty}>Laden… (Claude Code wordt gestart)</p>}
+      {!isConfigSection && !manage && <p className={styles.empty}>Laden… (Claude Code wordt gestart)</p>}
+      {isConfigSection && !config && <p className={styles.empty}>Laden…</p>}
 
       {manage && section === 'mcp' && (
         <ul className={styles.list}>
@@ -117,7 +139,7 @@ const ManagePanel = () => {
         </ul>
       )}
 
-      {manage && section !== 'mcp' && (
+      {manage && (section === 'commands' || section === 'agents') && (
         <>
           <Zoekveld
             className={styles.filter}
@@ -144,6 +166,10 @@ const ManagePanel = () => {
           </ul>
         </>
       )}
+
+      {config && section === 'memory' && <MemorySection files={config.memory} />}
+      {config && section === 'permissions' && <RulesSection scopes={config.scopes} />}
+      {config && section === 'hooks' && <HooksSection scopes={config.scopes} />}
     </Dialog>
   );
 };

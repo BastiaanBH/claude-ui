@@ -1,9 +1,22 @@
-import { Cpu, Gauge } from 'lucide-react';
+import { Cpu, Eye, Gauge } from 'lucide-react';
 import { useEffect } from 'react';
-import type { Effort } from '../../../../shared/protocol';
+import type { AdvisorModel, Effort } from '../../../../shared/protocol';
 import { matchesShortcut, useShortcut } from '../../shortcuts';
 import { send, useStore } from '../../store';
 import Select from '../ui/Select';
+
+const ADVISOR_OPTIONS: { value: string; label: string; hint?: string }[] = [
+  { value: 'off', label: 'Advisor: uit' },
+  { value: 'opus', label: 'Opus' },
+  { value: 'fable', label: 'Fable', hint: 'gebruikt credits' },
+  { value: 'sonnet', label: 'Sonnet' },
+];
+
+const ADVISOR_LABELS: Record<AdvisorModel, string> = {
+  opus: 'Opus',
+  fable: 'Fable',
+  sonnet: 'Sonnet',
+};
 
 const EFFORT_LABELS: Record<Effort, string> = {
   low: 'Low',
@@ -25,8 +38,10 @@ const ModelControls = () => {
   const selectedModel = useStore((s) => s.selectedModel);
   const activeModel = useStore((s) => s.model);
   const effort = useStore((s) => s.effort);
+  const advisor = useStore((s) => s.advisor);
 
   const selected = models.find((m) => m.value === selectedModel);
+  const isClaude = !selected?.provider;
   const modelLabel = selected?.label ?? (activeModel ? prettyModel(activeModel) : 'Standaard model');
   const efforts = (selected ?? models.find((m) => m.value === 'default'))?.efforts ?? [];
 
@@ -82,6 +97,22 @@ const ModelControls = () => {
           value={effort}
           options={efforts.map((e) => ({ value: e, label: EFFORT_LABELS[e] }))}
           onChange={(value) => send({ type: 'set_effort', effort: value as Effort })}
+        />
+      )}
+      {isClaude && (
+        <Select
+          kaal
+          toon={advisor ? 'accent' : 'neutraal'}
+          title="Advisor-model dat meekijkt (/advisor)"
+          label={
+            <>
+              <Eye size={13} />
+              {advisor ? `Advisor: ${ADVISOR_LABELS[advisor]}` : 'Advisor'}
+            </>
+          }
+          value={advisor ?? 'off'}
+          options={ADVISOR_OPTIONS}
+          onChange={(value) => send({ type: 'set_advisor', advisor: value === 'off' ? null : (value as AdvisorModel) })}
         />
       )}
     </>

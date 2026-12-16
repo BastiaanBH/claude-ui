@@ -212,3 +212,15 @@
   text-align: center;
   pointer-events: none;
 }
+
+.updateDot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status-positief);
+  box-shadow: 0 0 0 2px var(--hoogte-1-vlak);
+  pointer-events: none;
+}

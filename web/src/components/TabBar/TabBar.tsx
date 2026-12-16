@@ -1,4 +1,4 @@
-import { Droplet, PanelLeftClose, PanelLeftOpen, Plus, SquareTerminal, X } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, Plus, Settings, SquareTerminal, X } from 'lucide-react';
 import { DragEvent, MouseEvent, useEffect, useRef, useState } from 'react';
 import { native } from '../../native';
 import { Chip, Icoonknop } from '../../vertex';
@@ -168,11 +168,23 @@ const TabButton = ({ id, active }: { id: number; active: boolean }) => {
   );
 };
 
-const SettingsButton = () => (
-  <Icoonknop maat={32} onClick={openSettings} aria-label="Instellingen" title="Instellingen">
-    <Droplet size={16} />
-  </Icoonknop>
-);
+const SettingsButton = () => {
+  const update = useApp((s) => s.update);
+  const hasUpdate = update?.status === 'available' || update?.status === 'ready';
+  return (
+    <span className={styles.terminalKnop}>
+      <Icoonknop
+        maat={32}
+        onClick={openSettings}
+        aria-label="Instellingen"
+        title={hasUpdate ? 'Instellingen (update beschikbaar)' : 'Instellingen'}
+      >
+        <Settings size={16} />
+      </Icoonknop>
+      {hasUpdate && <span className={styles.updateDot} />}
+    </span>
+  );
+};
 
 const TabBar = () => {
   const tabIds = useApp((s) => s.tabIds);

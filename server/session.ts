@@ -11,6 +11,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import type {
+  AdvisorModel,
   Attachment,
   Effort,
   Limits,
@@ -26,6 +27,7 @@ import type {
 } from '../shared/protocol.js';
 import { AUTO_MODEL } from '../shared/protocol.js';
 import { compactBashOutput } from './bashOutput.js';
+import { claudeEnv, cliAutoCompactModelSettingsSync, readChromeEnabledSync } from './config.js';
 import { providerOf } from './providers/catalog.js';
 import { assistantBlocks, toolResults, toolSummary } from './mapMessages.js';
 import { accountConfigDir, DEFAULT_ACCOUNT_ID, duplicateConnectors, saveContextMax, saveLimits, savedContextMax, savedLimits, savedUi } from './projects.js';
@@ -183,6 +185,9 @@ export class ClaudeSession {
   ) {
     this.sessionId = resume;
     this.usageTotals = resume ? null : { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 };
+    const claudeDir = accountConfigDir(accountId);
+    const autoCompactModels = cliAutoCompactModelSettingsSync(cwd, claudeDir);
+    const chromeEnabled = readChromeEnabledSync(claudeDir);
     this.q = query({
       prompt: this.queue,
       options: {
@@ -190,10 +195,11 @@ export class ClaudeSession {
         resume: resume ?? undefined,
         model: settings.model && settings.model !== AUTO_MODEL && providerOf(settings.model) === 'claude' ? settings.model : undefined,
         effort: settings.effort ?? undefined,
+        extraArgs: chromeEnabled ? { chrome: null } : undefined,
         // CLAUDE_UI: je eigen hooks (bv. meldingen) kunnen hiermee overslaan; de app meldt zelf.
         // CLAUDE_CODE_ARTIFACT: de CLI zet de Artifact-tool in SDK-sessies standaard uit ("sdk_default_off");
         // vóór de spread zodat een eigen CLAUDE_CODE_ARTIFACT=0 (net als in de terminal) hem uit laat.
-        env: { CLAUDE_CODE_ARTIFACT: '1', ...process.env, CLAUDE_CONFIG_DIR: accountConfigDir(accountId), CLAUDE_UI: '1' },
+        env: { CLAUDE_CODE_ARTIFACT: '1', ...claudeEnv(claudeDir), CLAUDE_UI: '1' },
         includePartialMessages: true,
         promptSuggestions: savedUi().promptSuggestions,
         permissionMode: settings.mode ?? undefined,
@@ -201,7 +207,11 @@ export class ClaudeSession {
         allowDangerouslySkipPermissions: true,
         settingSources: ['user', 'project', 'local'],
         skills: 'all',
-        settings: { deniedMcpServers: duplicateConnectors(accountId).map((serverName) => ({ serverName })) },
+        settings: {
+          deniedMcpServers: duplicateConnectors(accountId).map((serverName) => ({ serverName })),
+          ...(settings.advisor ? { advisorModel: settings.advisor } : {}),
+          ...(autoCompactModels ? { modelSettings: autoCompactModels } : {}),
+        },
         abortController: this.abort,
         // Het takenpaneel heeft een stopknop per taak; daardoor stopt Esc alleen de beurt en laat het
         // achtergrond-agents en -scripts doorlopen (zonder deze vlag stopt de CLI ze allemaal).
@@ -542,8 +552,21 @@ export class ClaudeSession {
     await this.q.setPermissionMode(mode);
   }
 
+  get isBusy() {
+    return this.turnActive;
+  }
+
   async setEffort(effort: Effort) {
     await this.q.applyFlagSettings({ effortLevel: effort });
+  }
+
+  async setAdvisor(advisor: AdvisorModel | null) {
+    await this.q.applyFlagSettings({ advisorModel: advisor });
+  }
+
+  async setAutoCompactEnabled(enabled: boolean) {
+    await this.q.applyFlagSettings({ autoCompactEnabled: enabled });
+    void this.sendContext();
   }
 
   async interrupt() {

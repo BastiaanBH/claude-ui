@@ -16,7 +16,7 @@ const SCOPE_LABEL: Record<ScopeSettings['scope'], string> = {
 };
 const LIST_LABEL: Record<List, string> = { allow: 'Toestaan', ask: 'Vragen', deny: 'Weigeren' };
 
-const Memory = ({ files }: { files: MemoryFile[] }) => {
+export const MemorySection = ({ files }: { files: MemoryFile[] }) => {
   const [index, setIndex] = useState(0);
   const file = files[index];
   const [draft, setDraft] = useState(file?.content ?? '');
@@ -56,7 +56,7 @@ const Memory = ({ files }: { files: MemoryFile[] }) => {
   );
 };
 
-const Rules = ({ scopes }: { scopes: ScopeSettings[] }) => {
+export const RulesSection = ({ scopes }: { scopes: ScopeSettings[] }) => {
   const [scope, setScope] = useState<ScopeSettings['scope']>('project');
   const [list, setList] = useState<List>('allow');
   const [rule, setRule] = useState('');
@@ -123,7 +123,7 @@ const Rules = ({ scopes }: { scopes: ScopeSettings[] }) => {
   );
 };
 
-const Hooks = ({ scopes }: { scopes: ScopeSettings[] }) => (
+export const HooksSection = ({ scopes }: { scopes: ScopeSettings[] }) => (
   <>
     <p className={styles.note}>Alleen lezen. Pas hooks aan in het settings.json-bestand van het genoemde niveau.</p>
     <div className={styles.list}>
@@ -166,9 +166,9 @@ const ConfigPanel = () => {
         onKies={(waarde) => setSection(waarde as Section)}
       />
       {!config && <p className={styles.note}>Laden…</p>}
-      {config && section === 'memory' && <Memory files={config.memory} />}
-      {config && section === 'permissions' && <Rules scopes={config.scopes} />}
-      {config && section === 'hooks' && <Hooks scopes={config.scopes} />}
+      {config && section === 'memory' && <MemorySection files={config.memory} />}
+      {config && section === 'permissions' && <RulesSection scopes={config.scopes} />}
+      {config && section === 'hooks' && <HooksSection scopes={config.scopes} />}
     </Dialog>
   );
 };

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 import type { AuthStatus, ServerEvent } from '../shared/protocol.js';
+import { claudeEnv } from './config.js';
 
 type Pty = {
   onData: (cb: (data: string) => void) => void;
@@ -67,7 +68,7 @@ export class Terminals {
       cols,
       rows,
       cwd,
-      env: { ...process.env, ...(claudeConfigDir ? { CLAUDE_CONFIG_DIR: claudeConfigDir } : {}), TERM: 'xterm-256color', COLORTERM: 'truecolor' },
+      env: { ...claudeEnv(claudeConfigDir), TERM: 'xterm-256color', COLORTERM: 'truecolor' },
     });
     this.ptys.set(id, term);
     term.onData((data) => this.send({ type: 'pty_data', id, data }));
@@ -127,8 +128,6 @@ export const runShell = (cwd: string, command: string) =>
   });
 
 const execFileAsync = promisify(execFile);
-
-const claudeEnv = (claudeConfigDir?: string) => (claudeConfigDir ? { ...process.env, CLAUDE_CONFIG_DIR: claudeConfigDir } : process.env);
 
 /** Niet ingelogd geeft exitcode 1, met de JSON gewoon op stdout; uitvoer van de shell-rc vóór de JSON telt niet mee. */
 export const authStatus = async (claudeConfigDir?: string): Promise<AuthStatus> => {

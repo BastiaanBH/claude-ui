@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { AUTO_MODEL, type ClientEvent, type ModelOption, type ServerEvent, type Settings } from '../shared/protocol.js';
-import { changeRule, readAutoCompact, readConfig, saveAutoCompact, saveMemory } from './config.js';
+import { changeRule, readAutoCompact, readChromeEnabledSync, readConfig, saveAdvisor, saveAutoCompact, saveChromeEnabled, saveMemory } from './config.js';
 import { historyItems, lastContextTokens } from './mapMessages.js';
 import {
   accountById,
@@ -37,6 +37,7 @@ import {
   saveUi,
   setProjectAccount,
   setRoot,
+  updateAccount,
   withClaudeConfigDir,
 } from './projects.js';
 import { Conversation } from './conversation.js';
@@ -50,14 +51,19 @@ import { authLogout, authStatus, cancelLogin, runShell, sendLoginCode, startLogi
 
 // Usage via /usage (geen tokens): direct bij het starten, zodat de statusbalk meteen gevuld is, daarna elke 5 minuten en bij
 // het openen van het Usage-venster. Tijdens een chat komen de limieten live binnen via rate_limit_event.
-const connections = new Map<(event: ServerEvent) => void, () => string>();
+type ConnectionHandle = {
+  accountId: () => string;
+  reloadAccount: (dirChanged: boolean) => Promise<void>;
+  resetIdleSession: () => void;
+};
+const connections = new Map<(event: ServerEvent) => void, ConnectionHandle>();
 const refreshUsage = async (accountId = DEFAULT_ACCOUNT_ID) => {
   const report = await fetchUsage(accountId).catch(() => null);
   if (report) {
     setLastLimits(limitsFromReport(report), accountId);
     const limits = getLastLimits(accountId);
-    for (const [send, getAcc] of connections) {
-      if (getAcc() === accountId) {
+    for (const [send, handle] of connections) {
+      if (handle.accountId() === accountId) {
         send({ type: 'usage_report', report });
         send({ type: 'limits', limits });
       }
@@ -74,8 +80,8 @@ const refreshProviders = async () => {
 };
 
 const refreshModels = async () => {
-  for (const [send, getAcc] of connections) {
-    send({ type: 'models', models: await allModels(getAcc()) });
+  for (const [send, handle] of connections) {
+    send({ type: 'models', models: await allModels(handle.accountId()) });
   }
 };
 
@@ -164,10 +170,12 @@ const handleConnection = async (ws: WebSocket) => {
     closeSession();
     resumeId = null;
     settings = savedSettings(accountId);
+    const claudeDir = accountConfigDir(accountId);
     send({ type: 'accounts', accounts: savedAccounts(), accountId });
     send({ type: 'settings', ...settings });
     send({ type: 'limits', limits: getLastLimits(accountId) });
-    send({ type: 'auto_compact', autoCompact: await readAutoCompact(accountConfigDir(accountId)) });
+    send({ type: 'auto_compact', autoCompact: await readAutoCompact(claudeDir) });
+    send({ type: 'chrome', enabled: readChromeEnabledSync(claudeDir) });
     send({ type: 'models', models: await allModels(accountId) });
     await sendSessions();
     void refreshUsage(accountId);
@@ -396,6 +404,12 @@ const handleConnection = async (ws: WebSocket) => {
         await saveSettings(settings, accountId);
         send({ type: 'settings', ...settings });
         return;
+      case 'set_advisor':
+        settings.advisor = await saveAdvisor(event.advisor, accountConfigDir(accountId));
+        await session?.setAdvisor(settings.advisor);
+        await saveSettings(settings, accountId);
+        send({ type: 'settings', ...settings });
+        return;
       case 'set_provider':
         await setProviderEnabled(event.provider, event.enabled);
         if (event.provider === 'antigravity' && event.enabled) {
@@ -418,10 +432,29 @@ const handleConnection = async (ws: WebSocket) => {
       case 'add_account': {
         const added = await addAccount(event.name, event.configDir);
         const accounts = savedAccounts();
-        for (const [broadcast, getAcc] of connections) {
-          broadcast({ type: 'accounts', accounts, accountId: getAcc() });
+        for (const [broadcast, handle] of connections) {
+          broadcast({ type: 'accounts', accounts, accountId: handle.accountId() });
         }
         send({ type: 'notice', message: `Account "${added.name}" toegevoegd (${added.configDir}).` });
+        return;
+      }
+      case 'update_account': {
+        const { account, dirChanged } = await updateAccount(event.accountId, {
+          name: event.name,
+          configDir: event.configDir,
+          moveFiles: event.moveFiles,
+        });
+        const accounts = savedAccounts();
+        for (const [broadcast, handle] of connections) {
+          broadcast({ type: 'accounts', accounts, accountId: handle.accountId() });
+          if (handle.accountId() === account.id) {
+            await handle.reloadAccount(dirChanged);
+          }
+        }
+        send({
+          type: 'notice',
+          message: dirChanged ? `Account "${account.name}" bijgewerkt (${account.configDir}).` : `Account hernoemd naar "${account.name}".`,
+        });
         return;
       }
       case 'remove_account': {
@@ -429,17 +462,29 @@ const handleConnection = async (ws: WebSocket) => {
         if (accountId === event.accountId) {
           await switchAccount(DEFAULT_ACCOUNT_ID, false);
         }
-        for (const [broadcast, getAcc] of connections) {
-          const current = accounts.some((a) => a.id === getAcc()) ? getAcc() : DEFAULT_ACCOUNT_ID;
+        for (const [broadcast, handle] of connections) {
+          const current = accounts.some((a) => a.id === handle.accountId()) ? handle.accountId() : DEFAULT_ACCOUNT_ID;
           broadcast({ type: 'accounts', accounts, accountId: current });
         }
         return;
       }
       case 'set_auto_compact': {
         const autoCompact = await saveAutoCompact({ enabled: event.enabled, window: event.window }, accountConfigDir(accountId));
-        for (const [broadcast, getAcc] of connections) {
-          if (getAcc() === accountId) {
+        await session?.setAutoCompactEnabled(autoCompact.enabled);
+        for (const [broadcast, handle] of connections) {
+          if (handle.accountId() === accountId) {
+            handle.resetIdleSession();
             broadcast({ type: 'auto_compact', autoCompact });
+          }
+        }
+        return;
+      }
+      case 'set_chrome': {
+        const enabled = await saveChromeEnabled(event.enabled, accountConfigDir(accountId));
+        for (const [broadcast, handle] of connections) {
+          if (handle.accountId() === accountId) {
+            handle.resetIdleSession();
+            broadcast({ type: 'chrome', enabled });
           }
         }
         return;
@@ -509,12 +554,38 @@ const handleConnection = async (ws: WebSocket) => {
       send({ type: 'error', message: error instanceof Error ? error.message : String(error) }),
     );
   });
-  connections.set(send, () => accountId);
+  connections.set(send, {
+    accountId: () => accountId,
+    resetIdleSession: () => {
+      if (session && !session.isBusy) {
+        resumeId = session.sessionId;
+        closeSession();
+      }
+    },
+    reloadAccount: async (dirChanged) => {
+      if (!dirChanged) {
+        return;
+      }
+      closeSession();
+      resumeId = null;
+      settings = savedSettings(accountId);
+      const claudeDir = accountConfigDir(accountId);
+      send({ type: 'settings', ...settings });
+      send({ type: 'limits', limits: getLastLimits(accountId) });
+      send({ type: 'auto_compact', autoCompact: await readAutoCompact(claudeDir) });
+      send({ type: 'chrome', enabled: readChromeEnabledSync(claudeDir) });
+      send({ type: 'models', models: await allModels(accountId) });
+      await sendSessions();
+      void refreshUsage(accountId);
+      void detectDuplicateConnectors(accountId).catch(() => undefined);
+    },
+  });
   ws.on('close', () => connections.delete(send));
   ws.on('close', closeSession);
   ws.on('close', () => terminals.closeAll());
   ws.on('close', () => cancelLogin(send));
 
+  const initialClaudeDir = accountConfigDir(accountId);
   send({
     type: 'hello',
     apiKeyPresent,
@@ -526,7 +597,8 @@ const handleConnection = async (ws: WebSocket) => {
     providerLimits: await providerLimits(),
     tabs: savedTabs(),
     ui: savedUi(),
-    autoCompact: await readAutoCompact(accountConfigDir(accountId)),
+    autoCompact: await readAutoCompact(initialClaudeDir),
+    chrome: readChromeEnabledSync(initialClaudeDir),
     accounts: savedAccounts(),
     accountId,
     terminal: terminalAvailable,

@@ -158,3 +158,40 @@
   padding: 6px 10px;
   font-size: var(--tekst-sm);
 }
+
+.accountEditForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ruimte-2);
+  width: 100%;
+}
+
+.accountEditInputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ruimte-2);
+  align-items: center;
+}
+
+.accountDirNotice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--ruimte-2) var(--ruimte-3);
+  border-radius: var(--vorm-md);
+  background: var(--achtergrond-vlak);
+}
+
+.accountMoveToggle {
+  @include stijl.klein;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ruimte-2);
+  font-weight: 600;
+  color: var(--tekst-hoofd);
+  cursor: pointer;
+
+  input {
+    accent-color: var(--accent-vlak);
+  }
+}

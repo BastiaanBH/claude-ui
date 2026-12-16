@@ -84,8 +84,8 @@ const SessionSidebar = () => {
           maat={32}
           onClick={() => setManageOpen(true)}
           disabled={!cwd}
-          title="Beheer: MCP-servers, commands en agents"
-          aria-label="Beheer"
+          title="Projectbeheer: MCP-servers, skills, agents, CLAUDE.md en toestemmingen"
+          aria-label="Projectbeheer"
         >
           <Settings2 size={15} />
         </Icoonknop>

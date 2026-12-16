@@ -35,6 +35,7 @@ export type Usage = { input: number; output: number; cacheRead: number; cacheCre
 export type PermissionDecision = 'allow' | 'deny' | 'always';
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+export type AdvisorModel = 'opus' | 'fable' | 'sonnet';
 export type Mode = 'default' | 'acceptEdits' | 'plan' | 'auto' | 'bypassPermissions' | 'dontAsk';
 /** mode null = de standaard uit de Claude Code-settings (permissions.defaultMode). */
 export type TaskInfo = {
@@ -72,7 +73,7 @@ export type UiSettings = { opacity: number; sidebarOpen: boolean; sidebarWidth: 
 export type SavedTab = { cwd: string; sessionId: string | null; accountId?: string };
 export type SavedTabs = { tabs: SavedTab[]; active: number };
 export type ClaudeAccount = { id: string; name: string; configDir: string };
-export type Settings = { model: string | null; effort: Effort | null; mode: Mode | null };
+export type Settings = { model: string | null; effort: Effort | null; mode: Mode | null; advisor: AdvisorModel | null };
 export type ProviderId = 'claude' | 'openai' | 'gemini' | 'antigravity';
 /** Model-waarde voor automatisch kiezen van model en effort per bericht. */
 export const AUTO_MODEL = 'auto';
@@ -107,13 +108,14 @@ export type ContextBreakdown = { categories: TokenCount[]; memoryFiles: TokenCou
 export type ContextInfo = { percentage: number; totalTokens: number; maxTokens: number; autoCompactThreshold?: number; autoCompactEnabled?: boolean; breakdown?: ContextBreakdown };
 
 export type ServerEvent =
-  | { type: 'hello'; apiKeyPresent: boolean; recent: string[]; root: string; models: ModelOption[]; limits: Limits; providers: ProviderStatus[]; providerLimits: ProviderLimits; tabs: SavedTabs; ui: UiSettings; autoCompact: AutoCompactSettings; accounts: ClaudeAccount[]; accountId: string; terminal: boolean }
+  | { type: 'hello'; apiKeyPresent: boolean; recent: string[]; root: string; models: ModelOption[]; limits: Limits; providers: ProviderStatus[]; providerLimits: ProviderLimits; tabs: SavedTabs; ui: UiSettings; autoCompact: AutoCompactSettings; chrome: boolean; accounts: ClaudeAccount[]; accountId: string; terminal: boolean }
   | ({ type: 'settings' } & Settings)
   | { type: 'root'; root: string; recent: string[] }
   | { type: 'limits'; limits: Limits }
   | { type: 'providers'; providers: ProviderStatus[]; providerLimits: ProviderLimits }
   | { type: 'accounts'; accounts: ClaudeAccount[]; accountId: string }
   | { type: 'auto_compact'; autoCompact: AutoCompactSettings }
+  | { type: 'chrome'; enabled: boolean }
   | { type: 'models'; models: ModelOption[] }
   | { type: 'usage_report'; report: UsageReport }
   | ({ type: 'context' } & ContextInfo)
@@ -182,12 +184,15 @@ export type ClientEvent =
   | { type: 'interrupt' }
   | { type: 'set_model'; model: string }
   | { type: 'set_effort'; effort: Effort }
+  | { type: 'set_advisor'; advisor: AdvisorModel | null }
   | { type: 'set_mode'; mode: Mode }
   | { type: 'set_provider'; provider: ProviderId; enabled: boolean }
   | { type: 'set_account'; accountId: string }
   | { type: 'add_account'; name: string; configDir?: string }
+  | { type: 'update_account'; accountId: string; name: string; configDir?: string; moveFiles?: boolean }
   | { type: 'remove_account'; accountId: string }
   | { type: 'set_auto_compact'; enabled: boolean; window: 'auto' | number }
+  | { type: 'set_chrome'; enabled: boolean }
   | ({ type: 'save_tabs' } & SavedTabs)
   | ({ type: 'save_ui' } & UiSettings)
   /** answers null: de vraag overgeslagen. */

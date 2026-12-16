@@ -21,7 +21,7 @@ Download de nieuwste versie onder [**Releases**](https://github.com/tommiekleije
 
 ## Bijwerken
 
-Open **Instellingen** (druppelicoon rechtsboven) → **Updates** → **Controleren**. De app controleert ook zelf kort na het opstarten en laat een groen bolletje bij het druppelicoon zien als er een nieuwe versie is. Op Windows en Linux installeert de knop de update en herstart de app; op macOS opent hij de downloadpagina.
+Open **Instellingen** (tandwielicoon rechtsboven) → **Updates** → **Controleren**. De app controleert ook zelf kort na het opstarten en laat een groen bolletje bij het tandwielicoon zien als er een nieuwe versie is. Op Windows en Linux installeert de knop de update en herstart de app; op macOS opent hij de downloadpagina.
 
 ## Gebruik
 

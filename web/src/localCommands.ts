@@ -11,6 +11,8 @@ export const localCommands = [
   { name: 'memory', description: 'CLAUDE.md-bestanden bewerken' },
   { name: 'permissions', description: 'Toestemmingsregels (allow / ask / deny)' },
   { name: 'hooks', description: 'Geconfigureerde hooks bekijken' },
+  { name: 'advisor', description: 'Advisor-model kiezen: /advisor <opus|fable|sonnet|off>' },
+  { name: 'chrome', description: 'Claude in Chrome in- of uitschakelen (Instellingen)' },
   { name: 'theme', description: 'Thema en accentkleur (Instellingen)' },
   { name: 'resume', description: 'Eerdere chat hervatten (zijbalk)' },
   { name: 'export', description: 'Deze chat opslaan als Markdown' },
@@ -77,6 +79,7 @@ const actions: Record<string, () => void> = {
   memory: () => openConfig('memory'),
   permissions: () => openConfig('permissions'),
   hooks: () => openConfig('hooks'),
+  chrome: openSettings,
   theme: openSettings,
   resume: () => {
     setSidebarOpen(true);

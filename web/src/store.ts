@@ -1,6 +1,7 @@
 import { createContext } from 'react';
 import { create, StoreApi, useStore as useZustandStore } from 'zustand';
 import type {
+  AdvisorModel,
   Attachment,
   AuthStatus,
   AutoCompactSettings,
@@ -54,7 +55,7 @@ type AppState = {
   tabIds: number[];
   activeId: number;
   manageOpen: boolean;
-  manageSection: 'mcp' | 'commands' | 'agents';
+  manageSection: 'mcp' | 'commands' | 'agents' | 'memory' | 'permissions' | 'hooks';
   configOpen: 'memory' | 'permissions' | 'hooks' | null;
   config: ConfigInfo | null;
   usageReport: UsageReport | null;
@@ -81,6 +82,8 @@ type AppState = {
   promptSuggestions: boolean;
   /** Auto-compact-instelling uit ~/.claude/settings.json (gedeeld met de CLI). */
   autoCompact: AutoCompactSettings;
+  /** Claude in Chrome standaard meestarten met --chrome (gedeeld met .claude.json). */
+  chrome: boolean;
   /** Geluidjes van het poppetje. */
   geluid: boolean;
   /** Kerstthema: kerstkleuren, sneeuw, kerstbomen en af en toe de kerstman. */
@@ -133,6 +136,7 @@ type TabState = {
   permissions: PermissionRequest[];
   selectedModel: string | null;
   effort: Effort | null;
+  advisor: AdvisorModel | null;
   context: ContextInfo | null;
   queue: QueuedMessage[];
   forceNext: boolean;
@@ -179,6 +183,7 @@ const emptyTab = (): TabState => ({
   permissions: [],
   selectedModel: null,
   effort: null,
+  advisor: null,
   context: null,
   queue: [],
   forceNext: false,
@@ -353,6 +358,11 @@ export const setAutoCompact = (autoCompact: AutoCompactSettings) => {
   send({ type: 'set_auto_compact', ...autoCompact });
 };
 
+export const setChrome = (enabled: boolean) => {
+  useApp.setState({ chrome: enabled });
+  send({ type: 'set_chrome', enabled });
+};
+
 /** 1234 -> "1,2k" */
 export const formatTokens = (n: number) =>
   n >= 1000 ? `${(n / 1000).toLocaleString('nl-NL', { maximumFractionDigits: n >= 100_000 ? 0 : 1 })}k` : String(n);
@@ -400,6 +410,7 @@ export const useApp = create<AppState>()(() => ({
   speechModel: 'base',
   promptSuggestions: true,
   autoCompact: { enabled: true, window: 'auto' },
+  chrome: false,
   geluid: false,
   kerst: true,
   shortcuts: {},
@@ -578,13 +589,17 @@ export const setAccount = (accountId: string) => {
   send({ type: 'set_account', accountId });
 };
 export const addAccount = (name: string, configDir?: string) => send({ type: 'add_account', name, configDir });
+export const updateAccount = (accountId: string, name: string, configDir?: string, moveFiles?: boolean) =>
+  send({ type: 'update_account', accountId, name, configDir, moveFiles });
 export const removeAccount = (accountId: string) => send({ type: 'remove_account', accountId });
 export const setManageOpen = (manageOpen: boolean) => useApp.setState({ manageOpen });
-export const openManage = (manageSection: 'mcp' | 'commands' | 'agents') => useApp.setState({ manageOpen: true, manageSection });
-export const openConfig = (configOpen: 'memory' | 'permissions' | 'hooks') => {
-  useApp.setState({ configOpen });
-  send({ type: 'config' });
+export const openManage = (manageSection: AppState['manageSection']) => {
+  useApp.setState({ manageOpen: true, manageSection });
+  if (manageSection === 'memory' || manageSection === 'permissions' || manageSection === 'hooks') {
+    send({ type: 'config' });
+  }
 };
+export const openConfig = (section: 'memory' | 'permissions' | 'hooks') => openManage(section);
 export const closeConfig = () => useApp.setState({ configOpen: null });
 export const setSidebarOpen = (sidebarOpen: boolean) => {
   useApp.setState({ sidebarOpen });
@@ -806,6 +821,7 @@ const applyEvent = (tab: Tab, event: ServerEvent) => {
         providers: event.providers,
         providerLimits: event.providerLimits,
         autoCompact: event.autoCompact,
+        chrome: event.chrome,
         accounts: event.accounts,
         terminalAvailable: event.terminal,
       });
@@ -830,7 +846,7 @@ const applyEvent = (tab: Tab, event: ServerEvent) => {
       useApp.setState({ root: event.root, recent: event.recent });
       return;
     case 'settings':
-      set((s) => ({ selectedModel: event.model, effort: event.effort, permissionMode: event.mode ?? s.permissionMode }));
+      set((s) => ({ selectedModel: event.model, effort: event.effort, advisor: event.advisor ?? null, permissionMode: event.mode ?? s.permissionMode }));
       return;
     case 'limits':
       useApp.setState({ limits: event.limits });
@@ -847,6 +863,9 @@ const applyEvent = (tab: Tab, event: ServerEvent) => {
       return;
     case 'auto_compact':
       useApp.setState({ autoCompact: event.autoCompact });
+      return;
+    case 'chrome':
+      useApp.setState({ chrome: event.enabled });
       return;
     case 'usage_report':
       useApp.setState({ usageReport: event.report });

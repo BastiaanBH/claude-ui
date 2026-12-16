@@ -1,4 +1,4 @@
-import type { Attachment, Effort, Mode, ProviderId, ServerEvent, Settings } from '../shared/protocol.js';
+import type { AdvisorModel, Attachment, Effort, Mode, ProviderId, ServerEvent, Settings } from '../shared/protocol.js';
 import { AUTO_MODEL } from '../shared/protocol.js';
 import { defaultPermissionMode } from './config.js';
 import { accountConfigDir, DEFAULT_ACCOUNT_ID } from './projects.js';
@@ -67,6 +67,10 @@ export class Conversation {
 
   get sessionId() {
     return this.claude.sessionId;
+  }
+
+  get isBusy() {
+    return this.externalRunning || this.claude.isBusy;
   }
 
   private finishTurn(provider: ProviderId) {
@@ -255,6 +259,14 @@ export class Conversation {
 
   async setMode(mode: Mode) {
     await this.claude.setMode(mode);
+  }
+
+  async setAdvisor(advisor: AdvisorModel | null) {
+    await this.claude.setAdvisor(advisor);
+  }
+
+  async setAutoCompactEnabled(enabled: boolean) {
+    await this.claude.setAutoCompactEnabled(enabled);
   }
 
   async interrupt() {

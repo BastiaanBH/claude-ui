@@ -1,10 +1,10 @@
-import { Droplet, LogIn, Plus, Trash2 } from 'lucide-react';
+import { Check, LogIn, Pencil, Plus, Settings, Trash2, X } from 'lucide-react';
 import type { CSSProperties, FormEvent } from 'react';
 import { useEffect, useState } from 'react';
 import { native } from '../../native';
 import { assignShortcut, comboFromEvent, formatCombo, shortcutCombo, ShortcutId, SHORTCUTS } from '../../shortcuts';
 import { MODELS, SpeechLanguage, SpeechModel } from '../../speech/dictation';
-import { addAccount, closeSettings, openAuth, removeAccount, send, setAccent, setAccount, setAutoCompact, setGeluid, setKerst, setMeldingen, setOpacity, setPromptSuggestions, setSpeech, setThema, useApp, useStore } from '../../store';
+import { addAccount, closeSettings, openAuth, removeAccount, send, setAccent, setAccount, setAutoCompact, setChrome, setGeluid, setKerst, setMeldingen, setOpacity, setPromptSuggestions, setSpeech, setThema, updateAccount, useApp, useStore } from '../../store';
 import type { Thema } from '../../../../shared/protocol';
 import { Knop, Schakelaar, Segmentbalk } from '../../vertex';
 import Dialog from '../ui/Dialog';
@@ -112,11 +112,34 @@ const Sneltoetsen = () => {
   );
 };
 
+const isDefaultClaudePath = (dir: string) => /[\\/]\.claude$/.test(dir.replace(/[\\/]+$/, ''));
+
 const Accounts = () => {
   const accounts = useApp((s) => s.accounts);
   const activeAccountId = useStore((s) => s.accountId);
   const [name, setName] = useState('');
   const [configDir, setConfigDir] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editDir, setEditDir] = useState('');
+  const [moveFiles, setMoveFiles] = useState(false);
+
+  const startEdit = (account: { id: string; name: string; configDir: string }) => {
+    setEditingId(account.id);
+    setEditName(account.name);
+    setEditDir(account.configDir);
+    setMoveFiles(false);
+  };
+
+  const saveEdit = (event: FormEvent, account: { id: string; configDir: string }) => {
+    event.preventDefault();
+    if (!editName.trim()) {
+      return;
+    }
+    const dirChanged = editDir.trim() !== '' && editDir.trim() !== account.configDir;
+    updateAccount(account.id, editName.trim(), editDir.trim() || undefined, dirChanged && moveFiles && !isDefaultClaudePath(account.configDir));
+    setEditingId(null);
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -131,31 +154,94 @@ const Accounts = () => {
   return (
     <section className={styles.section}>
       <h3 className={styles.heading}>Claude-accounts</h3>
-      {accounts.map((account) => (
-        <Row key={account.id} label={account.name} hint={account.configDir}>
-          {account.id !== activeAccountId && (
-            <Knop variant="secundair" maat="s" onClick={() => setAccount(account.id)}>
-              Gebruiken
+      {accounts.map((account) => {
+        if (editingId === account.id) {
+          const dirChanged = editDir.trim() !== '' && editDir.trim() !== account.configDir;
+          const canMove = !isDefaultClaudePath(account.configDir);
+          return (
+            <div key={account.id} className={styles.row}>
+              <form className={styles.accountEditForm} onSubmit={(event) => saveEdit(event, account)}>
+                <div className={styles.accountEditInputs}>
+                  <input
+                    className={styles.accountInput}
+                    value={editName}
+                    onChange={(event) => setEditName(event.target.value)}
+                    placeholder="Naam"
+                    aria-label="Naam van account"
+                    autoFocus
+                  />
+                  <input
+                    className={styles.accountInput}
+                    value={editDir}
+                    onChange={(event) => setEditDir(event.target.value)}
+                    placeholder="Configuratiemap"
+                    aria-label="Configuratiemap van account"
+                  />
+                  <Knop variant="primair" maat="s" icoon={<Check size={14} />} type="submit" disabled={!editName.trim()}>
+                    Opslaan
+                  </Knop>
+                  <Knop variant="tertiair" maat="s" icoon={<X size={14} />} onClick={() => setEditingId(null)}>
+                    Annuleren
+                  </Knop>
+                </div>
+                {dirChanged && (
+                  <div className={styles.accountDirNotice}>
+                    {canMove && (
+                      <label className={styles.accountMoveToggle}>
+                        <input
+                          type="checkbox"
+                          checked={moveFiles}
+                          onChange={(event) => setMoveFiles(event.target.checked)}
+                        />
+                        <span>Huidige map op schijf meeverhuizen naar het nieuwe pad</span>
+                      </label>
+                    )}
+                    <span className={styles.hint}>
+                      {canMove && moveFiles
+                        ? 'Bestaande login, instellingen en chats verhuizen mee naar de nieuwe map (alleen als de doelmap nog niet bestaat of leeg is).'
+                        : 'De huidige map blijft ongewijzigd op schijf staan; dit profiel gebruikt voortaan de login, instellingen en chats uit de nieuwe map.'}
+                    </span>
+                  </div>
+                )}
+              </form>
+            </div>
+          );
+        }
+        return (
+          <Row key={account.id} label={account.name} hint={account.configDir}>
+            {account.id !== activeAccountId && (
+              <Knop variant="secundair" maat="s" onClick={() => setAccount(account.id)}>
+                Gebruiken
+              </Knop>
+            )}
+            <Knop
+              variant="secundair"
+              maat="s"
+              icoon={<LogIn size={13} />}
+              onClick={() => {
+                closeSettings();
+                openAuth(account.id);
+              }}
+            >
+              Inloggen
             </Knop>
-          )}
-          <Knop
-            variant="secundair"
-            maat="s"
-            icoon={<LogIn size={13} />}
-            onClick={() => {
-              closeSettings();
-              openAuth(account.id);
-            }}
-          >
-            Inloggen
-          </Knop>
-          {account.id !== 'default' && (
-            <Knop variant="tertiair" maat="s" icoon={<Trash2 size={13} />} aria-label={`${account.name} verwijderen`} onClick={() => removeAccount(account.id)}>
-              Verwijderen
+            <Knop
+              variant="tertiair"
+              maat="s"
+              icoon={<Pencil size={13} />}
+              aria-label={`${account.name} bewerken`}
+              onClick={() => startEdit(account)}
+            >
+              Bewerken
             </Knop>
-          )}
-        </Row>
-      ))}
+            {account.id !== 'default' && (
+              <Knop variant="tertiair" maat="s" icoon={<Trash2 size={13} />} aria-label={`${account.name} verwijderen`} onClick={() => removeAccount(account.id)}>
+                Verwijderen
+              </Knop>
+            )}
+          </Row>
+        );
+      })}
       <form className={styles.accountForm} onSubmit={submit}>
         <input
           className={styles.accountInput}
@@ -188,6 +274,7 @@ const SettingsPage = () => {
   const speechModel = useApp((s) => s.speechModel);
   const promptSuggestions = useApp((s) => s.promptSuggestions);
   const autoCompact = useApp((s) => s.autoCompact);
+  const chrome = useApp((s) => s.chrome);
   const geluid = useApp((s) => s.geluid);
   const kerst = useApp((s) => s.kerst);
   const providers = useApp((s) => s.providers);
@@ -199,7 +286,7 @@ const SettingsPage = () => {
       onClose={closeSettings}
       title={
         <>
-          <Droplet size={20} />
+          <Settings size={20} />
           Instellingen
         </>
       }
@@ -302,11 +389,11 @@ const SettingsPage = () => {
           />
         </Row>
         {autoCompact.enabled && (
-          <Row label="Auto-compact-venster" hint="Aantal tokens waarna auto-compact start; Automatisch gebruikt de standaard van het model (zoals /autocompact in de CLI). Geldt vanaf de volgende chat.">
+          <Row label="Auto-compact-venster" hint="Aantal tokens waarna auto-compact start; Automatisch volgt de standaard van de CLI (400k). Geldt vanaf de volgende chat.">
             <Segmentbalk
               label="Auto-compact-venster"
               opties={[
-                { waarde: 'auto', label: 'Automatisch' },
+                { waarde: 'auto', label: 'Automatisch (400k)' },
                 { waarde: '200000', label: '200k' },
                 { waarde: '400000', label: '400k' },
                 { waarde: '600000', label: '600k' },
@@ -317,6 +404,13 @@ const SettingsPage = () => {
             />
           </Row>
         )}
+        <Row label="Claude in Chrome" hint="Verbindt sessies met de Claude in Chrome-browserextensie (--chrome), zoals /chrome in de CLI.">
+          <Schakelaar
+            aria-label="Claude in Chrome"
+            aan={chrome}
+            onChange={(event) => setChrome(event.target.checked)}
+          />
+        </Row>
       </section>
       <Accounts />
       <section className={styles.section}>

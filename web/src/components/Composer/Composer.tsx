@@ -374,9 +374,23 @@ const Composer = () => {
         clearConversation();
         return true;
       }
-      const setting = trimmed.match(/^\/(model|effort)\s+(\S+)$/);
+      const setting = trimmed.match(/^\/(model|effort|advisor)\s+(\S+)$/);
       if (setting) {
-        send(setting[1] === 'model' ? { type: 'set_model', model: setting[2] } : { type: 'set_effort', effort: setting[2] as never });
+        if (setting[1] === 'model') {
+          send({ type: 'set_model', model: setting[2] });
+          return true;
+        }
+        if (setting[1] === 'effort') {
+          send({ type: 'set_effort', effort: setting[2] as never });
+          return true;
+        }
+        const choice = setting[2].toLowerCase();
+        if (choice === 'off' || choice === 'opus' || choice === 'fable' || choice === 'sonnet') {
+          send({ type: 'set_advisor', advisor: choice === 'off' ? null : choice });
+          notify(choice === 'off' ? 'Advisor uitgezet.' : `Advisor ingesteld op ${choice}.`);
+        } else {
+          notify('Gebruik: /advisor <opus|fable|sonnet|off>');
+        }
         return true;
       }
       if (trimmed.startsWith('!') && trimmed.length > 1 && attachments.length === 0) {
