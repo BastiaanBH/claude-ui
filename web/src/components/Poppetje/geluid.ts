@@ -120,6 +120,100 @@ export const slaap = () => {
   piep({ freq: 494, naar: 392, start: 0.9, duur: 0.9, volume: 0.3, vibrato: 0.01 });
 };
 
+/** Een kort, walgelijk laag windje met ruis-sputter. */
+export const scheet = () => {
+  const { ctx: c, uit: o } = audio();
+  const t = c.currentTime;
+  const duur = 0.28 + Math.random() * 0.18;
+
+  const osc = c.createOscillator();
+  const gain = c.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(140, t);
+  osc.frequency.exponentialRampToValueAtTime(52, t + duur);
+
+  const lfo = c.createOscillator();
+  const lfoGain = c.createGain();
+  lfo.frequency.value = 34;
+  lfoGain.gain.value = 28;
+  lfo.connect(lfoGain).connect(osc.frequency);
+
+  gain.gain.setValueAtTime(0.01, t);
+  gain.gain.linearRampToValueAtTime(0.75, t + 0.03);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + duur);
+
+  osc.connect(gain).connect(o);
+  lfo.start(t);
+  osc.start(t);
+  lfo.stop(t + duur + 0.02);
+  osc.stop(t + duur + 0.02);
+};
+
+/** Cartoon uitglijder: hoog fluitje + doffe klap. */
+export const struikel = () => {
+  piep({ freq: 620, naar: 2100, start: 0, duur: 0.16, volume: 0.8 });
+  piep({ freq: 190, naar: 55, start: 0.17, duur: 0.16, volume: 1.1 });
+};
+
+/** Slurp van een bak koffie. */
+export const slurp = () => {
+  piep({ freq: 340, naar: 980, start: 0, duur: 0.14, volume: 0.5, vibrato: 0.05 });
+  piep({ freq: 880, naar: 1320, start: 0.16, duur: 0.08, volume: 0.6 });
+};
+
+/** Tweestemmige autoclaxon: TOET TOET! */
+export const toeter = () => {
+  [0, 0.18].forEach((start) => {
+    piep({ freq: 440, start, duur: 0.13, volume: 0.7 });
+    piep({ freq: 554, start, duur: 0.13, volume: 0.6 });
+  });
+};
+
+/** Ronkend motorblok dat even flink gas geeft (VROEMMM!). */
+export const vroem = () => {
+  const { ctx: c, uit: o } = audio();
+  const t = c.currentTime;
+  const osc = c.createOscillator();
+  const gain = c.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(75, t);
+  osc.frequency.exponentialRampToValueAtTime(260, t + 0.25);
+  osc.frequency.exponentialRampToValueAtTime(110, t + 0.48);
+  gain.gain.setValueAtTime(0.01, t);
+  gain.gain.linearRampToValueAtTime(0.55, t + 0.05);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+  osc.connect(gain).connect(o);
+  osc.start(t);
+  osc.stop(t + 0.52);
+};
+
+/** Piepende banden bij een drift of noodstop. */
+export const piepBanden = () => {
+  piep({ freq: 1480, naar: 1150, start: 0, duur: 0.24, volume: 0.65, vibrato: 0.035 });
+  piep({ freq: 1360, naar: 1620, start: 0.22, duur: 0.22, volume: 0.55, vibrato: 0.04 });
+};
+
+/** Bubbelend sop en zoevende borstels in de wasstraat. */
+export const wasstraat = () => {
+  [660, 880, 1175, 988, 1319, 1568].forEach((freq, i) =>
+    piep({ freq, naar: freq * 1.22, start: i * 0.065, duur: 0.08, volume: 0.55, vibrato: 0.03 }),
+  );
+};
+
+/** Dubbele flitspaal-flits gevolgd door vol in de ankers. */
+export const flitspaal = () => {
+  piep({ freq: 2400, naar: 1800, start: 0, duur: 0.05, volume: 0.85 });
+  piep({ freq: 2600, naar: 1900, start: 0.09, duur: 0.05, volume: 0.9 });
+  piep({ freq: 1400, naar: 920, start: 0.2, duur: 0.22, volume: 0.6, vibrato: 0.03 });
+};
+
+/** Hydraulische garage-hefbrug / krik die omhoog pompt. */
+export const krik = () => {
+  [330, 415, 523, 659].forEach((freq, i) =>
+    piep({ freq, naar: freq * 1.12, start: i * 0.11, duur: 0.09, volume: 0.65 }),
+  );
+};
+
 export const vraag = () => {
   piep({ freq: 1047, start: 0, duur: 0.09, volume: 0.7 });
   piep({ freq: 1047, naar: 1568, start: 0.13, duur: 0.2, volume: 0.7 });

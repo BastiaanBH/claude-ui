@@ -53,14 +53,14 @@ type RateLimitWindow = { utilization?: number; resetsAt?: number };
 const toWindow = (w?: RateLimitWindow) =>
   w?.utilization !== undefined && w.resetsAt ? { percentage: Math.round(w.utilization * 100), resetsAt: w.resetsAt } : undefined;
 
-const uploadsDir = path.join(process.env.XDG_CACHE_HOME ?? path.join(homedir(), '.cache'), 'claude-ui', 'uploads');
+export const uploadsDir = path.join(process.env.XDG_CACHE_HOME ?? path.join(homedir(), '.cache'), 'claude-ui', 'uploads');
 
 // Bestanden die Claude niet direct kan lezen (xlsx, pdf, zip, …) komen op schijf; Claude krijgt het pad.
 export const saveUpload = async (attachment: Attachment) => {
-  const dir = path.join(uploadsDir, `${Date.now()}`);
+  const dir = path.join(uploadsDir, `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
   await mkdir(dir, { recursive: true });
   const filePath = path.join(dir, path.basename(attachment.name));
-  await writeFile(filePath, Buffer.from(attachment.data, 'base64'));
+  await writeFile(filePath, Buffer.from(attachment.data, attachment.kind === 'text' ? 'utf8' : 'base64'));
   return filePath;
 };
 

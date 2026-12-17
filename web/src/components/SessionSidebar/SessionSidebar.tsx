@@ -1,9 +1,15 @@
 import { FolderGit2, MessageSquare, Plus, Search, Settings2 } from 'lucide-react';
 import { Fragment, useState } from 'react';
-import type { SessionSummary } from '../../../../shared/protocol';
+import type { ProviderId, SessionSummary } from '../../../../shared/protocol';
 import { newSessionTab, openSession, previewSidebarWidth, setManageOpen, setPicker, setSidebarWidth, useStore } from '../../store';
 import { Icoonknop, Segmentbalk, Zoekveld } from '../../vertex';
 import styles from './SessionSidebar.module.scss';
+
+const PROVIDER_BADGE: Partial<Record<ProviderId, { short: string; full: string; search: string }>> = {
+  antigravity: { short: 'AG', full: 'Antigravity', search: 'antigravity agy gemini' },
+  gemini: { short: 'Gem', full: 'Gemini CLI', search: 'gemini' },
+  openai: { short: 'Codex', full: 'OpenAI Codex', search: 'openai codex gpt' },
+};
 
 const formatDate = (ms: number) => {
   const date = new Date(ms);
@@ -63,11 +69,20 @@ const SessionSidebar = () => {
   const showAll = scope === 'all' || !currentRepo;
 
   const term = search.trim().toLowerCase();
-  const visible = sessions.filter(
-    (s) =>
-      (showAll || inProject(s.cwd)) &&
-      (!term || s.title.toLowerCase().includes(term) || s.repo.toLowerCase().includes(term)),
-  );
+  const visible = sessions.filter((s) => {
+    if (!showAll && !inProject(s.cwd)) {
+      return false;
+    }
+    if (!term) {
+      return true;
+    }
+    const providerTerms = s.provider ? (PROVIDER_BADGE[s.provider]?.search ?? s.provider) : 'claude';
+    return (
+      s.title.toLowerCase().includes(term) ||
+      s.repo.toLowerCase().includes(term) ||
+      providerTerms.includes(term)
+    );
+  });
   const groups = groupSessions(visible);
 
   return (
@@ -125,20 +140,24 @@ const SessionSidebar = () => {
                     {repo}
                   </li>
                 )}
-                {items.map((session) => (
-                  <li key={session.sessionId} className={repo ? styles.nested : undefined}>
-                    <button
-                      type="button"
-                      className={session.sessionId === sessionId ? `${styles.item} ${styles.active}` : styles.item}
-                      onClick={() => openSession(session)}
-                      title={`${session.title}\n${session.repo}${session.branch ? ` · ${session.branch}` : ''} · ${new Date(session.lastModified).toLocaleString('nl-NL')}`}
-                    >
-                      <MessageSquare size={14} className={styles.icon} />
-                      <span className={styles.title}>{session.title || 'Zonder titel'}</span>
-                      <span className={styles.date}>{formatDate(session.lastModified)}</span>
-                    </button>
-                  </li>
-                ))}
+                {items.map((session) => {
+                  const badge = session.provider ? PROVIDER_BADGE[session.provider] : undefined;
+                  return (
+                    <li key={session.sessionId} className={repo ? styles.nested : undefined}>
+                      <button
+                        type="button"
+                        className={session.sessionId === sessionId ? `${styles.item} ${styles.active}` : styles.item}
+                        onClick={() => openSession(session)}
+                        title={`${session.title}\n${badge ? `${badge.full} · ` : ''}${session.repo}${session.branch ? ` · ${session.branch}` : ''} · ${new Date(session.lastModified).toLocaleString('nl-NL')}`}
+                      >
+                        <MessageSquare size={14} className={styles.icon} />
+                        <span className={styles.title}>{session.title || 'Zonder titel'}</span>
+                        {badge && <span className={styles.provider}>{badge.short}</span>}
+                        <span className={styles.date}>{formatDate(session.lastModified)}</span>
+                      </button>
+                    </li>
+                  );
+                })}
               </Fragment>
             ))}
           </Fragment>

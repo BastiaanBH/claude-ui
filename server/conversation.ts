@@ -1,11 +1,11 @@
 import type { AdvisorModel, Attachment, Effort, Mode, ProviderId, ServerEvent, Settings } from '../shared/protocol.js';
 import { AUTO_MODEL } from '../shared/protocol.js';
 import { defaultPermissionMode } from './config.js';
-import { accountConfigDir, DEFAULT_ACCOUNT_ID } from './projects.js';
+import { accountConfigDir, DEFAULT_ACCOUNT_ID, saveSessionMeta, sessionMetaOf } from './projects.js';
 import { PROVIDER_LABELS, modelOf, providerOf } from './providers/catalog.js';
 import { AntigravitySession } from './providers/antigravity.js';
 import { CodexSession } from './providers/codex.js';
-import type { ExternalSession } from './providers/external.js';
+import type { ExternalSession, TurnRecord } from './providers/external.js';
 import { GeminiSession } from './providers/gemini.js';
 import { claudeLimits, providerLimits, refreshAntigravityUsage } from './providers/limits.js';
 import { chooseRoute, classify, limitsRecord, type Route } from './providers/router.js';
@@ -13,7 +13,17 @@ import { availableProviders, blockProvider, enableProvider, providerStatuses, un
 import { ClaudeSession } from './session.js';
 
 type Send = (event: ServerEvent) => void;
-type Turn = { role: 'user' | 'assistant'; provider: ProviderId; text: string };
+type Turn = TurnRecord;
+
+export const parseExternalSessionId = (
+  sessionId: string | null,
+): { provider: Exclude<ProviderId, 'claude'>; rawId: string } | null => {
+  if (!sessionId) return null;
+  if (sessionId.startsWith('antigravity:')) return { provider: 'antigravity', rawId: sessionId.slice('antigravity:'.length) };
+  if (sessionId.startsWith('openai:')) return { provider: 'openai', rawId: sessionId.slice('openai:'.length) };
+  if (sessionId.startsWith('gemini:')) return { provider: 'gemini', rawId: sessionId.slice('gemini:'.length) };
+  return null;
+};
 
 const MAX_TURN_CHARS = 4000;
 const MAX_HISTORY_CHARS = 20000;
@@ -38,6 +48,7 @@ export class Conversation {
   private claudeModel: string | null = null;
   private claudeEffort: Effort | null = null;
   private lastRoute: { provider: ProviderId; model: string; effort: Effort | null } | undefined;
+  private externalSessionId: string | null = null;
 
   constructor(
     private readonly cwd: string,
@@ -46,10 +57,28 @@ export class Conversation {
     private readonly send: Send,
     private readonly onTurnDone: () => void,
     private readonly accountId = DEFAULT_ACCOUNT_ID,
+    initialTurns: TurnRecord[] = [],
   ) {
+    const ext = parseExternalSessionId(resume);
+    this.turns.push(...initialTurns);
+    if (ext) {
+      this.externalSessionId = ext.provider === 'gemini' && ext.rawId.startsWith('cli:') ? null : resume;
+      if (ext.provider === 'antigravity') {
+        this.externals.antigravity = new AntigravitySession(this.tap, ext.rawId);
+        this.seen.antigravity = this.turns.length;
+      } else if (ext.provider === 'openai') {
+        this.externals.openai = new CodexSession(this.tap, ext.rawId);
+        this.seen.openai = this.turns.length;
+      } else if (ext.provider === 'gemini') {
+        this.externals.gemini = new GeminiSession(this.tap, ext.rawId.startsWith('cli:') ? null : ext.rawId);
+      }
+    } else if (resume) {
+      this.seen.claude = this.turns.length;
+    }
+
     this.claude = new ClaudeSession(
       cwd,
-      resume,
+      ext ? null : resume,
       settings,
       (event) => {
         if (event.type === 'text_delta') {
@@ -66,7 +95,7 @@ export class Conversation {
   }
 
   get sessionId() {
-    return this.claude.sessionId;
+    return this.claude.sessionId ?? this.externalSessionId;
   }
 
   get isBusy() {
@@ -232,6 +261,11 @@ export class Conversation {
   private readonly tap: (event: ServerEvent) => void = (event) => {
     if (event.type === 'text_delta') {
       this.assistantText += event.text;
+    } else if (event.type === 'init') {
+      this.externalSessionId = event.sessionId;
+      if (!sessionMetaOf(event.sessionId)?.cwd) {
+        void saveSessionMeta(event.sessionId, { cwd: this.cwd });
+      }
     }
     this.send(event);
   };

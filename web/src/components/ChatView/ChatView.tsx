@@ -109,12 +109,14 @@ const summarizeToolGroup = (tools: ToolItem[]) => {
       add('bash', (n) => (n === 1 ? '1 commando' : `${n} commando's`));
     } else if (tool.name === 'Read') {
       add('read', (n) => (n === 1 ? '1 bestand gelezen' : `${n} bestanden gelezen`));
-    } else if (['Edit', 'MultiEdit', 'Write', 'NotebookEdit'].includes(tool.name)) {
+    } else if (['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'FileChange'].includes(tool.name)) {
       add('edit', (n) => (n === 1 ? '1 bestand bewerkt' : `${n} bestanden bewerkt`));
     } else if (['Grep', 'Glob'].includes(tool.name)) {
       add('search', (n) => (n === 1 ? '1 zoekactie' : `${n} zoekacties`));
     } else if (['WebFetch', 'WebSearch'].includes(tool.name)) {
       add('web', (n) => (n === 1 ? '1 webactie' : `${n} webacties`));
+    } else if (tool.name === 'TodoWrite') {
+      add('todo', (n) => (n === 1 ? 'takenlijst bijgewerkt' : `takenlijst ${n}× bijgewerkt`));
     } else if (tool.name === 'Agent' || tool.name === 'Task') {
       add('agent', (n) => (n === 1 ? '1 subagent' : `${n} subagents`));
     } else {

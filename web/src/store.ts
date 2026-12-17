@@ -16,6 +16,7 @@ import type {
   ModelOption,
   ProviderLimits,
   ProviderStatus,
+  PoppetjeStijl,
   SavedTabs,
   ServerEvent,
   SessionSummary,
@@ -86,8 +87,14 @@ type AppState = {
   chrome: boolean;
   /** Geluidjes van het poppetje. */
   geluid: boolean;
-  /** Kerstthema: kerstkleuren, sneeuw, kerstbomen en af en toe de kerstman. */
+  /** Kerstversiering: kerstbomen, lichtsnoer, kerstmuts en af en toe de kerstman. */
   kerst: boolean;
+  /** Kerstkleuren (dennengroen en kerstrood). */
+  kerstKleuren: boolean;
+  /** Sneeuw op de achtergrond en sneeuwhopen naast de chat. */
+  sneeuw: boolean;
+  /** Uiterlijk en thema van het bezige poppetje: Broekhuis (auto/garage) of Claude (oranje robot). */
+  poppetjeStijl: PoppetjeStijl;
   /** Afwijkende sneltoetsen per actie (zie shortcuts.ts); acties zonder sleutel gebruiken hun standaard. */
   shortcuts: Record<string, string>;
   /** Status van het zoeken naar een nieuwe versie (alleen in de app). */
@@ -100,6 +107,8 @@ type AppState = {
   /** Kant van de ingeklapte terminal; de chat staat aan de andere kant. */
   dockSide: 'left' | 'right';
   terminalAvailable: boolean;
+  /** Tijdelijke showcase van alle animaties van het poppetje (/poppetje). */
+  poppetjeShowcase: boolean;
   /** Open terminals in de app (shells en de echte Claude Code voor interactieve /-commands). */
   terminals: TerminalInfo[];
   activeTerminal: string | null;
@@ -219,8 +228,8 @@ let saveUiTimer: ReturnType<typeof setTimeout> | undefined;
 const saveUi = () => {
   clearTimeout(saveUiTimer);
   saveUiTimer = setTimeout(() => {
-    const { opacity, sidebarOpen, sidebarWidth, dockWidth, dockSide, thema, meldingen, accent, speechLanguage, speechModel, promptSuggestions, geluid, kerst, shortcuts } = useApp.getState();
-    send({ type: 'save_ui', opacity, sidebarOpen, sidebarWidth, dockWidth, dockSide, thema, meldingen, accent, speechLanguage, speechModel, promptSuggestions, geluid, kerst, shortcuts });
+    const { opacity, sidebarOpen, sidebarWidth, dockWidth, dockSide, thema, meldingen, accent, speechLanguage, speechModel, promptSuggestions, geluid, kerst, kerstKleuren, sneeuw, poppetjeStijl, shortcuts } = useApp.getState();
+    send({ type: 'save_ui', opacity, sidebarOpen, sidebarWidth, dockWidth, dockSide, thema, meldingen, accent, speechLanguage, speechModel, promptSuggestions, geluid, kerst, kerstKleuren, sneeuw, poppetjeStijl, shortcuts });
   }, 300);
 };
 
@@ -287,7 +296,7 @@ const textOnAccent = (hex: string) => {
 /** De rest van de accentkleuren (zacht, verloop, schaduw) leidt global.scss af van --eigen-accent. Het kerstthema heeft een eigen accent. */
 const applyAccent = (accent: string | null) => {
   const root = document.documentElement;
-  if (accent && !useApp.getState().kerst && /^#[0-9a-f]{6}$/i.test(accent)) {
+  if (accent && !useApp.getState().kerstKleuren && /^#[0-9a-f]{6}$/i.test(accent)) {
     root.dataset.accent = 'aan';
     root.style.setProperty('--eigen-accent', accent);
     root.style.setProperty('--tekst-op-accent', textOnAccent(accent));
@@ -322,6 +331,8 @@ export const trackPreview = (delta: 1 | -1) => useApp.setState((s) => ({ preview
 
 export const openSettings = () => useApp.setState({ settingsOpen: true });
 export const closeSettings = () => useApp.setState({ settingsOpen: false });
+export const openPoppetjeShowcase = () => useApp.setState({ poppetjeShowcase: true });
+export const closePoppetjeShowcase = () => useApp.setState({ poppetjeShowcase: false });
 
 export const setMeldingen = (meldingen: boolean) => {
   useApp.setState({ meldingen });
@@ -333,8 +344,8 @@ export const setGeluid = (geluid: boolean) => {
   saveUi();
 };
 
-const applyKerst = (kerst: boolean) => {
-  if (kerst) {
+const applyKerstKleuren = (kerstKleuren: boolean) => {
+  if (kerstKleuren) {
     document.documentElement.dataset.kerst = 'aan';
   } else {
     delete document.documentElement.dataset.kerst;
@@ -344,7 +355,29 @@ const applyKerst = (kerst: boolean) => {
 
 export const setKerst = (kerst: boolean) => {
   useApp.setState({ kerst });
-  applyKerst(kerst);
+  saveUi();
+};
+
+export const setKerstKleuren = (kerstKleuren: boolean) => {
+  useApp.setState({ kerstKleuren });
+  applyKerstKleuren(kerstKleuren);
+  saveUi();
+};
+
+export const setSneeuw = (sneeuw: boolean) => {
+  useApp.setState({ sneeuw });
+  saveUi();
+};
+
+/** Zet alle kerstonderdelen en sneeuw in één keer aan of uit. */
+export const setAllesKerst = (aan: boolean) => {
+  useApp.setState({ kerst: aan, kerstKleuren: aan, sneeuw: aan });
+  applyKerstKleuren(aan);
+  saveUi();
+};
+
+export const setPoppetjeStijl = (poppetjeStijl: PoppetjeStijl) => {
+  useApp.setState({ poppetjeStijl });
   saveUi();
 };
 
@@ -413,6 +446,9 @@ export const useApp = create<AppState>()(() => ({
   chrome: false,
   geluid: false,
   kerst: true,
+  kerstKleuren: true,
+  sneeuw: true,
+  poppetjeStijl: 'broekhuis',
   shortcuts: {},
   update: null,
   quote: null,
@@ -420,6 +456,7 @@ export const useApp = create<AppState>()(() => ({
   sidebarWidth: 276,
   dockSide: 'right',
   terminalAvailable: false,
+  poppetjeShowcase: false,
   terminals: [],
   activeTerminal: null,
   terminalMinimized: true,
@@ -827,10 +864,13 @@ const applyEvent = (tab: Tab, event: ServerEvent) => {
       });
       set({ accountId: event.accountId });
       if (!restored) {
-        useApp.setState({ opacity: event.ui.opacity, sidebarOpen: event.ui.sidebarOpen, dockSide: event.ui.dockSide, thema: event.ui.thema, meldingen: event.ui.meldingen, accent: event.ui.accent ?? null, speechLanguage: event.ui.speechLanguage ?? 'nl', speechModel: event.ui.speechModel ?? 'base', promptSuggestions: event.ui.promptSuggestions ?? true, geluid: event.ui.geluid ?? false, kerst: event.ui.kerst ?? true, shortcuts: event.ui.shortcuts });
+        const kerst = event.ui.kerst ?? true;
+        const kerstKleuren = event.ui.kerstKleuren ?? kerst;
+        const sneeuw = event.ui.sneeuw ?? kerst;
+        useApp.setState({ opacity: event.ui.opacity, sidebarOpen: event.ui.sidebarOpen, dockSide: event.ui.dockSide, thema: event.ui.thema, meldingen: event.ui.meldingen, accent: event.ui.accent ?? null, speechLanguage: event.ui.speechLanguage ?? 'nl', speechModel: event.ui.speechModel ?? 'base', promptSuggestions: event.ui.promptSuggestions ?? true, geluid: event.ui.geluid ?? false, kerst, kerstKleuren, sneeuw, poppetjeStijl: event.ui.poppetjeStijl ?? 'broekhuis', shortcuts: event.ui.shortcuts });
         applyOpacity(event.ui.opacity);
         applyThema(event.ui.thema);
-        applyKerst(event.ui.kerst ?? true);
+        applyKerstKleuren(kerstKleuren);
         setDockWidth(event.ui.dockWidth, false);
         setSidebarWidth(event.ui.sidebarWidth ?? 276, false);
       }
@@ -1294,4 +1334,4 @@ const scheduleSave = () => {
 useApp.subscribe(scheduleSave);
 
 // Meteen bij het laden, zodat de kleuren niet pas na het eerste bericht van de backend omslaan.
-applyKerst(useApp.getState().kerst);
+applyKerstKleuren(useApp.getState().kerstKleuren);

@@ -1,5 +1,5 @@
 import type { ChatItem } from '../../shared/protocol';
-import { currentTab, notify, openAuth, openConfig, openManage, openSettings, openTerminal, setSidebarOpen, useApp } from './store';
+import { currentTab, notify, openAuth, openConfig, openManage, openPoppetjeShowcase, openSettings, openTerminal, setSidebarOpen, useApp } from './store';
 
 /** Commands die in Claude Code alleen in de terminal werken; de app handelt ze zelf af. */
 export const localCommands = [
@@ -14,6 +14,7 @@ export const localCommands = [
   { name: 'advisor', description: 'Advisor-model kiezen: /advisor <opus|fable|sonnet|off>' },
   { name: 'chrome', description: 'Claude in Chrome in- of uitschakelen (Instellingen)' },
   { name: 'theme', description: 'Thema en accentkleur (Instellingen)' },
+  { name: 'poppetje', description: 'Alle moves van het Broekhuis-autootje en Claude-poppetje bekijken' },
   { name: 'resume', description: 'Eerdere chat hervatten (zijbalk)' },
   { name: 'export', description: 'Deze chat opslaan als Markdown' },
   { name: 'bug', description: 'Een probleem melden bij Claude Code' },
@@ -81,6 +82,7 @@ const actions: Record<string, () => void> = {
   hooks: () => openConfig('hooks'),
   chrome: openSettings,
   theme: openSettings,
+  poppetje: openPoppetjeShowcase,
   resume: () => {
     setSidebarOpen(true);
     notify('Kies een eerdere chat in de zijbalk (Alle repos toont chats van elk project).');

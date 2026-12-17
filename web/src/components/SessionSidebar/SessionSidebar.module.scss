@@ -143,6 +143,23 @@
   text-overflow: ellipsis;
 }
 
+.provider {
+  @include stijl.label;
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: var(--vorm-sm);
+  background: var(--achtergrond-vlak);
+  color: var(--tekst-gedempt);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.active .provider {
+  background: color-mix(in srgb, var(--accent-standaard) 16%, transparent);
+  color: var(--accent-standaard);
+}
+
 .date,
 .repo {
   @include stijl.label;

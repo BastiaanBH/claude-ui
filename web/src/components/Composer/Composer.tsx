@@ -263,9 +263,12 @@ const Composer = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [Boolean(slash), hasManage, cwd]);
+  const baseCommands = commands ?? [];
   const suggestions =
-    slash && !suggestDismissed && commands
-      ? [...commands, ...localCommands.filter((l) => !commands.some((c) => c.name === l.name))].filter((c) => c.name.toLowerCase().startsWith(slash[1].toLowerCase())).slice(0, 8)
+    slash && !suggestDismissed
+      ? [...baseCommands, ...localCommands.filter((l) => !baseCommands.some((c) => c.name === l.name))]
+          .filter((c) => c.name.toLowerCase().startsWith(slash[1].toLowerCase()))
+          .slice(0, 8)
       : [];
   const complete = (name: string) => {
     setText(`/${name} `);

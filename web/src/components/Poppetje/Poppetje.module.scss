@@ -1,25 +1,55 @@
 $oranje: #d97757;
 $rood: #e5484d;
+$broekhuis-blauw: #0072ce;
+$broekhuis-oranje: #f18a00;
 
 .baan {
   position: relative;
   display: flex;
   align-items: flex-end;
-  gap: 4px;
-  width: 220px;
+  gap: 6px;
+  width: 260px;
+  max-width: 100%;
+  min-height: 76px;
   margin: 0;
-  padding: var(--ruimte-2) 0;
+  padding: var(--ruimte-3) 0 var(--ruimte-2);
   border: 0;
   background: none;
+  overflow-x: clip;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
+.rijder {
+  position: relative;
+  display: inline-block;
+}
+
 .buik {
+  position: relative;
   display: block;
   transform: scaleX(var(--buik, 1));
-  transform-origin: 30px bottom;
+  transform-origin: 37px bottom;
   transition: transform 1s ease;
+}
+
+.kreet {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 37px;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: var(--vorm-pill);
+  background: var(--hoogte-2-vlak);
+  border: 1px solid var(--glas-rand);
+  color: var(--tekst-hoofd);
+  font: 700 10px/14px var(--tekst-familie);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  box-shadow: 0 3px 8px var(--schaduw-kleur);
+  pointer-events: none;
+  z-index: 2;
+  animation: kreetPlop 0.22s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
 }
 
 .poppetje {
@@ -30,6 +60,10 @@ $rood: #e5484d;
   * {
     transform-box: fill-box;
   }
+}
+
+.broekhuis {
+  fill: $broekhuis-blauw;
 }
 
 .lijf {
@@ -59,14 +93,90 @@ $rood: #e5484d;
 
 // Losse onderdelen: standaard verborgen, de stand zet ze aan.
 .kruisOgen,
+.gekkeOgen,
 .wenkbrauwen,
+.zonnebril,
+.tongUit,
+.zweetdruppel,
+.boosStoom,
+.lichtbundels,
+.zwaailicht,
 .hamer,
 .vergrootglas,
+.koffieMok,
 .toetsenbord,
+.propellor,
+.ballen,
+.sterretjes,
+.scheetWolk,
+.banaan,
+.remsporen,
+.bandenRook,
+.vonken,
+.hefbrug,
+.halter,
+.wasBorstels,
+.flitspaal,
 .vraag,
 .zzz,
 .hihi {
   display: none;
+}
+
+.boosStoom {
+  fill: none;
+  stroke: rgb(203 213 225 / 85%);
+  stroke-width: 0.55;
+  stroke-linecap: round;
+}
+
+// Verberg de standaardogen zodra gekke ogen, kruisogen of zonnebril getoond worden.
+.breakdance,
+.moonwalk,
+.salto,
+.disco,
+.paniek,
+.jongleren,
+.struikelen,
+.koffie,
+.scheet,
+.opblazen,
+.helicopter,
+.tong,
+.twerken,
+.wheelie,
+.drift,
+.wasstraat,
+.flits,
+.krik,
+.typen,
+.zoeken,
+.timmeren,
+.toestemming,
+.fout,
+.klaar,
+.wakker {
+  .standaardOog,
+  .ooglid {
+    display: none;
+  }
+}
+
+// Verberg de kerstmuts zodra er iets op het dak of boven het hoofd zit.
+.paniek,
+.helicopter,
+.wasstraat,
+.krik,
+.timmeren,
+.fout,
+.boos {
+  .muts {
+    display: none;
+  }
+}
+
+.zwaaiStraal {
+  animation: knipperStraal 0.22s infinite alternate;
 }
 
 .kruisOgen,
@@ -75,6 +185,32 @@ $rood: #e5484d;
   stroke: var(--tekst-hoofd);
   stroke-width: 0.45;
   stroke-linecap: round;
+}
+
+.tongUit {
+  fill: #ff5c8a;
+  transform-origin: center top;
+}
+
+.zweetdruppel {
+  fill: #4dc3ff;
+}
+
+.scheetWolk {
+  fill: rgb(132 204 22 / 65%);
+}
+
+.stoom {
+  fill: none;
+  stroke: var(--tekst-vaag);
+  stroke-width: 0.35;
+  stroke-linecap: round;
+}
+
+.sterretjes text {
+  font-size: 3px;
+  fill: #ffd23f;
+  text-anchor: middle;
 }
 
 .steel {
@@ -138,53 +274,173 @@ $rood: #e5484d;
   margin-bottom: 1px;
 }
 
-// ---- Willekeurige acties ----
-
-.dansen {
-  animation: dansHop 0.5s infinite ease-in-out;
-
-  .lijf {
-    animation: dansWieg 1s infinite ease-in-out;
-  }
-
-  .armLinks {
-    animation: armOmhoogLinks 0.5s infinite alternate ease-in-out;
-  }
-
-  .armRechts {
-    animation: armOmhoogRechts 0.5s infinite alternate-reverse ease-in-out;
-  }
-}
-
-.lopen {
-  --leun: 7deg;
-  animation: loopBaan 4s infinite linear;
-
-  .poot {
-    animation: stap 0.3s infinite alternate ease-in-out;
-  }
-
-  .pootAnders {
-    animation-direction: alternate-reverse;
-  }
-
-  .lijf {
-    animation: loopLeun 0.3s infinite alternate ease-in-out;
-  }
-}
-
-// Rennen: de baan wordt zo breed als de chat, zodat hij van links naar rechts (en terug) over het scherm rent.
+// Brede baan voor rennen / paniek / moonwalk / drift over de hele chatbreedte:
+// .rijder beweegt horizontaal (zodat de tekstballon meerijdt zonder te spiegelen), de SVG klapt alleen van richting om.
 .rent {
   width: 100%;
   container-type: inline-size;
 }
 
-.rennen {
-  --leun: 14deg;
-  animation: renBaan 4s infinite ease-in-out;
+.baan_rennen {
+  animation: renPositie 2.8s infinite ease-in-out;
+}
+
+.baan_moonwalk {
+  animation: moonwalkPositie 3.4s infinite linear;
+}
+
+.baan_paniek {
+  animation: paniekPositie 2.2s infinite ease-in-out;
+}
+
+.baan_drift {
+  animation: driftPositie 2.6s infinite cubic-bezier(0.45, 0.05, 0.55, 0.95);
+}
+
+// ---- Gekke acties ----
+
+// 1. Breakdance: op zijn kop spinnen met spartelende pootjes in de lucht!
+.breakdance {
+  transform-origin: 50% 45%;
+  animation: kopstandSpin 1.1s infinite linear;
+
+  .zonnebril {
+    display: inline;
+  }
+
+  .armLinks {
+    transform: rotate(75deg);
+  }
+
+  .armRechts {
+    transform: rotate(-75deg);
+  }
 
   .poot {
-    animation: stap 0.12s infinite alternate ease-in-out;
+    animation: spartel 0.16s infinite alternate ease-in-out;
+  }
+
+  .pootAnders {
+    animation-direction: alternate-reverse;
+  }
+}
+
+// 2. Moonwalk: zonnebril op, vooruit leunen maar achteruit over het scherm glijden.
+.moonwalk {
+  animation: richtingWissel 3.4s infinite step-end;
+
+  .zonnebril {
+    display: inline;
+  }
+
+  .lijf {
+    transform: rotate(-10deg);
+  }
+
+  .armLinks {
+    transform: rotate(-35deg);
+  }
+
+  .armRechts {
+    animation: zwaai 0.45s infinite alternate ease-in-out;
+  }
+
+  .poot {
+    animation: glijStap 0.22s infinite alternate ease-in-out;
+  }
+
+  .pootAnders {
+    animation-direction: alternate-reverse;
+  }
+}
+
+// 3. Salto: hoge achterwaartse salto's met squash-landing.
+.salto {
+  transform-origin: 50% 60%;
+  animation: saltoSprong 1.15s infinite cubic-bezier(0.35, 0, 0.25, 1);
+
+  .gekkeOgen {
+    display: inline;
+  }
+
+  .armLinks {
+    animation: armOmhoogLinks 0.3s infinite alternate;
+  }
+
+  .armRechts {
+    animation: armOmhoogRechts 0.3s infinite alternate;
+  }
+
+  .poot {
+    animation: pootjesIn 1.15s infinite ease-in-out;
+  }
+}
+
+// 4. Disco: regenboogkleuren, zonnebril en John-Travolta-armpjes!
+.disco {
+  animation:
+    dansHop 0.34s infinite ease-in-out,
+    regenboog 1.2s infinite linear;
+
+  .zonnebril {
+    display: inline;
+  }
+
+  .lijf {
+    animation: discoWieg 0.68s infinite ease-in-out;
+  }
+
+  .armLinks {
+    animation: discoLinks 0.68s infinite alternate ease-in-out;
+  }
+
+  .armRechts {
+    animation: discoRechts 0.68s infinite alternate-reverse ease-in-out;
+  }
+
+  .poot {
+    animation: stap 0.17s infinite alternate;
+  }
+
+  .pootAnders {
+    animation-direction: alternate-reverse;
+  }
+}
+
+// 5. Paniek: schele ogen, zweetdruppel, zwaaiende armen en kriskras heen en weer spurten!
+.paniek {
+  --leun: 18deg;
+  animation: paniekRichting 2.2s infinite step-end;
+
+  .gekkeOgen,
+  .zweetdruppel,
+  .zwaailicht,
+  .lichtbundels {
+    display: inline;
+  }
+
+  .zweetdruppel {
+    animation: druppel 0.55s infinite ease-in;
+  }
+
+  .pupilLinks {
+    animation: oogRol 0.3s infinite linear;
+  }
+
+  .pupilRechts {
+    animation: oogRol 0.3s infinite reverse linear;
+  }
+
+  .armLinks {
+    animation: fladderLinks 0.11s infinite alternate;
+  }
+
+  .armRechts {
+    animation: fladderRechts 0.11s infinite alternate-reverse;
+  }
+
+  .poot {
+    animation: stap 0.08s infinite alternate;
   }
 
   .pootAnders {
@@ -192,76 +448,423 @@ $rood: #e5484d;
   }
 
   .lijf {
-    animation: loopLeun 0.12s infinite alternate ease-in-out;
+    animation: loopLeun 0.1s infinite alternate;
   }
 }
 
-// 1 april: leunt de verkeerde kant op, dus loopt achteruit.
-.april .lopen {
-  --leun: -10deg;
+// 6. Jongleren: 3 gekleurde ballen in de lucht houden met schele ogen.
+.jongleren {
+  .ballen,
+  .gekkeOgen {
+    display: inline;
+  }
+
+  .bal1 {
+    animation: jongleer1 0.9s infinite ease-in-out;
+  }
+
+  .bal2 {
+    animation: jongleer2 0.9s infinite ease-in-out;
+  }
+
+  .bal3 {
+    animation: jongleer3 0.9s infinite ease-in-out;
+  }
+
+  .armLinks {
+    animation: armOmhoogLinks 0.22s infinite alternate ease-in-out;
+  }
+
+  .armRechts {
+    animation: armOmhoogRechts 0.22s infinite alternate-reverse ease-in-out;
+  }
+
+  .lijf {
+    animation: dobber 0.22s infinite alternate;
+  }
 }
 
-.zwaaien .armRechts {
-  animation: zwaai 0.35s infinite alternate ease-in-out;
+// 7. Struikelen: glijdt uit over een bananenschil en valt plat met sterretjes boven zijn hoofd!
+.struikelen {
+  transform-origin: 50% 85%;
+  animation: uitglijder 1.7s infinite ease-in-out;
+
+  .banaan,
+  .kruisOgen,
+  .sterretjes {
+    display: inline;
+  }
+
+  .ooglid {
+    display: none;
+  }
+
+  .sterretjes {
+    animation: sterDraai 0.8s infinite ease-in-out;
+  }
+
+  .armLinks {
+    animation: fladderLinks 0.2s infinite alternate;
+  }
+
+  .armRechts {
+    animation: fladderRechts 0.2s infinite alternate;
+  }
 }
 
-.springen {
-  animation: sprong 0.8s infinite ease-in-out;
+// 8. Koffie-overdosis: hyperactief trillen met dampende mok en stuiterende pupillen!
+.koffie {
+  animation: cafeineTril 0.06s infinite linear;
+
+  .koffieMok,
+  .gekkeOgen {
+    display: inline;
+  }
+
+  .stoom {
+    animation: zweef 0.9s infinite ease-out;
+  }
+
+  .armRechts {
+    animation: slok 0.8s infinite ease-in-out;
+  }
 
   .poot {
-    animation: pootjesIn 0.8s infinite ease-in-out;
+    animation: stap 0.09s infinite alternate;
+  }
+
+  .pootAnders {
+    animation-direction: alternate-reverse;
   }
 }
 
-.draaien {
-  animation: draai 1.2s infinite ease-in-out;
+// 9. Scheet-raket: bukt voorover, groene wolk eruit en schiet schuin de lucht in!
+.scheet {
+  animation: scheetLancering 1.7s infinite cubic-bezier(0.25, 0.9, 0.35, 1);
+
+  .scheetWolk,
+  .gekkeOgen {
+    display: inline;
+  }
+
+  .scheetWolk {
+    animation: wolkPuf 1.7s infinite ease-out;
+  }
+
+  .lijf {
+    transform: rotate(14deg);
+  }
 }
 
-.typen {
-  .toetsenbord {
+// 10. Opblazen: zwelt op als een gigantische rode kogelvis en loopt met een sisser leeg!
+.opblazen {
+  transform-origin: center bottom;
+  animation: ballon 2s infinite ease-in-out;
+
+  .gekkeOgen,
+  .zweetdruppel {
+    display: inline;
+  }
+
+  .armLinks {
+    transform: rotate(45deg);
+  }
+
+  .armRechts {
+    transform: rotate(-45deg);
+  }
+}
+
+// 11. Helikopter: propellorpetje op zijn hoofd en rondtollend zweven!
+.helicopter {
+  animation: zweefVlucht 1.8s infinite ease-in-out;
+
+  .propellor,
+  .gekkeOgen {
+    display: inline;
+  }
+
+  .muts {
+    display: none;
+  }
+
+  .blad {
+    transform-origin: center;
+    animation: propellorSpin 0.14s infinite linear;
+  }
+
+  .poot {
+    animation: spartel 0.25s infinite alternate;
+  }
+
+  .pootAnders {
+    animation-direction: alternate-reverse;
+  }
+}
+
+// 12. Tong uitsteken & gekke bekken trekken: grote wiebelende tong + schele rollende ogen + kontwiebel.
+.tong {
+  animation: gekkeWieg 0.45s infinite ease-in-out;
+
+  .gekkeOgen,
+  .tongUit {
+    display: inline;
+  }
+
+  .tongUit {
+    animation: tongFlapper 0.18s infinite alternate ease-in-out;
+  }
+
+  .pupilLinks {
+    animation: oogRol 0.55s infinite linear;
+  }
+
+  .pupilRechts {
+    animation: oogRol 0.55s infinite reverse linear;
+  }
+
+  .armLinks {
+    animation: fladderLinks 0.22s infinite alternate;
+  }
+
+  .armRechts {
+    animation: fladderRechts 0.22s infinite alternate-reverse;
+  }
+}
+
+// 13. Twerken / Rubber-jelly bounce: absurde squash & stretch met schuddend lijf!
+.twerken {
+  transform-origin: center bottom;
+  animation: jellySchud 0.36s infinite ease-in-out;
+
+  .zonnebril,
+  .tongUit {
     display: inline;
   }
 
   .lijf {
-    animation: dobber 0.25s infinite alternate ease-in-out;
+    animation: heupSchud 0.18s infinite alternate ease-in-out;
   }
 
   .armLinks {
-    animation: tik 0.18s infinite alternate ease-in-out;
+    transform: rotate(-45deg);
   }
 
   .armRechts {
-    animation: tikRechts 0.18s infinite alternate-reverse ease-in-out;
+    transform: rotate(45deg);
   }
 }
 
-.juichen {
-  animation: dansHop 0.4s infinite ease-in-out;
+// 14. Rennen: op volle turbo heen en weer over de chat, met tong uit zijn mond!
+.rennen {
+  --leun: 18deg;
+  animation: richtingWissel 2.8s infinite step-end;
+
+  .lichtbundels {
+    display: inline;
+  }
+
+  .tongUit {
+    display: inline;
+    animation: tongFlapper 0.15s infinite alternate;
+  }
+
+  .poot {
+    animation: stap 0.09s infinite alternate ease-in-out;
+  }
+
+  .pootAnders {
+    animation-direction: alternate-reverse;
+  }
+
+  .lijf {
+    animation: loopLeun 0.1s infinite alternate ease-in-out;
+  }
+}
+
+// 15. Wheelie: steigert op zijn achterwielen met vonkenregen en koplampen schuin de lucht in!
+.wheelie {
+  animation: wheelieRij 1.4s infinite ease-in-out;
+
+  .vonken,
+  .lichtbundels,
+  .zonnebril {
+    display: inline;
+  }
+
+  .vonken {
+    animation: vonkKnetter 0.16s infinite alternate;
+  }
+
+  .lijf {
+    transform-origin: 3px 8px;
+    animation: wheelieSteiger 1.4s infinite ease-in-out;
+  }
+
+  .poot {
+    animation: stap 0.08s infinite alternate;
+  }
+
+  .pootAnders {
+    animation-direction: alternate-reverse;
+  }
+}
+
+// 16. Drift: dwars over de baan slippen met dikke bandenrook en zwarte remsporen!
+.drift {
+  animation: driftRichting 2.6s infinite step-end;
+
+  .remsporen,
+  .bandenRook,
+  .zonnebril,
+  .lichtbundels {
+    display: inline;
+  }
+
+  .bandenRook {
+    animation: wolkPuf 0.75s infinite ease-out;
+  }
+
+  .lijf {
+    animation: driftHoek 1.3s infinite alternate ease-in-out;
+  }
+
+  .poot {
+    animation: spartel 0.11s infinite alternate;
+  }
+}
+
+// 17. Wasstraat: twee draaiende wasborstels en zeepbellen die hem blinkend schoon schrobben!
+.wasstraat {
+  .wasBorstels,
+  .gekkeOgen {
+    display: inline;
+  }
+
+  .borstelLinks {
+    transform-origin: center;
+    animation: borstelDraai 0.35s infinite linear;
+  }
+
+  .borstelRechts {
+    transform-origin: center;
+    animation: borstelDraai 0.35s infinite reverse linear;
+  }
+
+  .zeepbellen {
+    animation: zweef 1.1s infinite ease-out;
+  }
+
+  .lijf {
+    animation: schrobSchud 0.16s infinite alternate ease-in-out;
+  }
+}
+
+// 18. Flitspaal: felle dubbele flits en vol op de voorremmen duiken!
+.flits {
+  .flitspaal,
+  .gekkeOgen,
+  .zweetdruppel {
+    display: inline;
+  }
+
+  .flitsLicht {
+    opacity: 0;
+    animation: flitspaalFlits 1.9s infinite ease-out;
+  }
+
+  .zweetdruppel {
+    animation: druppel 0.65s infinite ease-in;
+  }
+
+  .lijf {
+    transform-origin: 12px 8px;
+    animation: noodstopDuik 1.9s infinite cubic-bezier(0.25, 0.9, 0.35, 1);
+  }
+}
+
+// 19. Hefbrug / Gewichtheffen: op de garage-hefbrug getakeld (Broekhuis) of 150 kg halter tillen (Claude)!
+.krik {
+  .hefbrug,
+  .halter,
+  .gekkeOgen,
+  .zweetdruppel {
+    display: inline;
+  }
+
+  .zweetdruppel {
+    animation: druppel 0.7s infinite ease-in;
+  }
+
+  .hefbrugBalk {
+    animation: brugTakel 2s infinite ease-in-out;
+  }
+
+  .lijf {
+    animation: brugTakel 2s infinite ease-in-out;
+  }
 
   .armLinks {
-    animation: armOmhoogLinks 0.2s infinite alternate ease-in-out;
+    transform: rotate(75deg);
   }
 
   .armRechts {
-    animation: armOmhoogRechts 0.2s infinite alternate ease-in-out;
+    transform: rotate(-75deg);
+  }
+
+  .poot {
+    animation: brugTakelPoot 2s infinite ease-in-out;
   }
 }
 
-// ---- Per tool ----
+.april .baan_moonwalk,
+.april .moonwalk {
+  animation-direction: reverse;
+}
+
+// ---- Per tool (ook veel gekker!) ----
+
+.typen {
+  animation: cafeineTril 0.09s infinite linear;
+
+  .toetsenbord,
+  .gekkeOgen,
+  .zweetdruppel {
+    display: inline;
+  }
+
+  .zweetdruppel {
+    animation: druppel 0.7s infinite ease-in;
+  }
+
+  .lijf {
+    animation: dobber 0.12s infinite alternate ease-in-out;
+  }
+
+  .armLinks {
+    animation: ramLinks 0.08s infinite alternate ease-in-out;
+  }
+
+  .armRechts {
+    animation: ramRechts 0.08s infinite alternate-reverse ease-in-out;
+  }
+}
 
 .zoeken {
-  animation: speur 3s infinite ease-in-out;
+  animation: speur 2.4s infinite ease-in-out;
 
-  .vergrootglas {
+  .vergrootglas,
+  .gekkeOgen,
+  .lichtbundels {
     display: inline;
   }
 
   .armRechts {
-    animation: glasOmhoog 3s infinite ease-in-out;
+    animation: glasOmhoog 1.4s infinite ease-in-out;
   }
 
   .poot {
-    animation: stap 0.35s infinite alternate ease-in-out;
+    animation: stap 0.25s infinite alternate ease-in-out;
   }
 
   .pootAnders {
@@ -270,29 +873,36 @@ $rood: #e5484d;
 }
 
 .timmeren {
-  .hamer {
+  .hamer,
+  .gekkeOgen,
+  .tongUit,
+  .zwaailicht {
     display: inline;
   }
 
   .armRechts {
-    animation: timmer 0.45s infinite cubic-bezier(0.6, 0, 1, 0.6);
+    animation: timmerWild 0.28s infinite cubic-bezier(0.6, 0, 1, 0.6);
   }
 
   .lijf {
-    animation: dobber 0.45s infinite alternate ease-in-out;
+    animation: timmerSchok 0.28s infinite ease-in-out;
   }
 }
 
 // ---- Standen ----
 
 .toestemming {
-  .vraag {
+  .vraag,
+  .gekkeOgen {
     display: inline;
-    animation: wiebel 0.8s infinite ease-in-out;
   }
 
-  .poot:last-of-type {
-    animation: tik 0.25s infinite alternate ease-in-out;
+  .vraag {
+    animation: wiebel 0.6s infinite ease-in-out;
+  }
+
+  .pootLaatst {
+    animation: tik 0.2s infinite alternate ease-in-out;
   }
 }
 
@@ -300,7 +910,10 @@ $rood: #e5484d;
   transform-origin: center bottom;
   animation: inzakken 1.6s ease-in-out forwards;
 
-  .kruisOgen {
+  .kruisOgen,
+  .sterretjes,
+  .tongUit,
+  .zwaailicht {
     display: inline;
   }
 
@@ -318,18 +931,18 @@ $rood: #e5484d;
 }
 
 .klaar {
-  animation: weglopen 2.4s ease-in forwards;
+  animation: klaarSaltoWeg 2.4s ease-in-out forwards;
 
-  .lijf {
-    animation: buig 0.9s ease-in-out;
+  .zonnebril {
+    display: inline;
   }
 
   .armRechts {
-    animation: zwaai 0.3s 1s infinite alternate ease-in-out;
+    animation: zwaai 0.25s infinite alternate ease-in-out;
   }
 
   .poot {
-    animation: stap 0.25s 1s infinite alternate ease-in-out;
+    animation: stap 0.2s infinite alternate ease-in-out;
   }
 
   .pootAnders {
@@ -380,24 +993,32 @@ $rood: #e5484d;
 .wakker {
   animation: schrik 0.8s ease-out;
 
+  .gekkeOgen {
+    display: inline;
+  }
+
   .ooglid {
     animation: none;
   }
 
   .armLinks {
-    animation: armOmhoogLinks 0.1s 4 alternate;
+    animation: fladderLinks 0.1s 6 alternate;
   }
 
   .armRechts {
-    animation: armOmhoogRechts 0.1s 4 alternate;
+    animation: fladderRechts 0.1s 6 alternate;
   }
 }
 
 .giechel {
   animation: giechel 0.7s ease-in-out;
 
-  .hihi {
+  .hihi,
+  .tongUit {
     display: inline;
+  }
+
+  .hihi {
     animation: zweef 0.7s ease-out forwards;
   }
 
@@ -409,23 +1030,29 @@ $rood: #e5484d;
 
 .boos {
   animation:
-    rood 0.3s forwards,
-    tril 0.07s infinite linear;
+    rood 0.25s forwards,
+    boosStuiter 0.22s infinite ease-in-out;
 
-  .wenkbrauwen {
+  .wenkbrauwen,
+  .boosStoom,
+  .zwaailicht {
     display: inline;
   }
 
+  .boosStoom {
+    animation: zweef 0.55s infinite ease-out;
+  }
+
   .armLinks {
-    animation: armOmhoogLinks 0.12s infinite alternate;
+    animation: fladderLinks 0.09s infinite alternate;
   }
 
   .armRechts {
-    animation: armOmhoogRechts 0.12s infinite alternate-reverse;
+    animation: fladderRechts 0.09s infinite alternate-reverse;
   }
 
   .poot {
-    animation: stap 0.12s infinite alternate;
+    animation: stap 0.09s infinite alternate;
   }
 }
 
@@ -443,30 +1070,11 @@ $rood: #e5484d;
   animation: scherf 1.6s 0.75s cubic-bezier(0.15, 0.8, 0.3, 1) forwards;
 }
 
-.flits {
+.ontplofFlits {
   fill: #ffd166;
   opacity: 0;
   transform-origin: center;
   animation: flits 0.5s 0.72s ease-out;
-}
-
-// ---- December ----
-
-.sneeuw {
-  position: absolute;
-  inset: -20px 0 0;
-  overflow: hidden;
-  pointer-events: none;
-
-  span {
-    position: absolute;
-    top: -4px;
-    width: 3px;
-    height: 3px;
-    border-radius: 50%;
-    background: var(--tekst-vaag);
-    animation: sneeuw linear infinite;
-  }
 }
 
 // ---- Tabbalk ----
@@ -475,11 +1083,11 @@ $rood: #e5484d;
   flex: 0 0 16px;
   fill: $oranje;
   overflow: visible;
-  animation: dansHop 0.5s infinite ease-in-out;
+  animation: icoonGek 1.4s infinite ease-in-out;
 
   .poot {
     transform-box: fill-box;
-    animation: stap 0.25s infinite alternate ease-in-out;
+    animation: stap 0.18s infinite alternate ease-in-out;
   }
 
   .pootAnders {
@@ -488,6 +1096,34 @@ $rood: #e5484d;
 }
 
 // ---- Keyframes ----
+
+@keyframes kreetPlop {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.4) translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(-50%) scale(1) translateY(0);
+  }
+}
+
+@keyframes icoonGek {
+  0%,
+  70%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+
+  35% {
+    transform: translateY(-3px) rotate(-10deg);
+  }
+
+  85% {
+    transform: translateY(-4px) rotate(360deg);
+  }
+}
 
 @keyframes knipper {
   0%,
@@ -501,6 +1137,541 @@ $rood: #e5484d;
   }
 }
 
+@keyframes kopstandSpin {
+  0% {
+    transform: translateY(-2px) rotate(180deg) scaleX(1);
+  }
+
+  25% {
+    transform: translateY(-5px) rotate(188deg) scaleX(0.15);
+  }
+
+  50% {
+    transform: translateY(-2px) rotate(180deg) scaleX(-1);
+  }
+
+  75% {
+    transform: translateY(-5px) rotate(172deg) scaleX(0.15);
+  }
+
+  100% {
+    transform: translateY(-2px) rotate(180deg) scaleX(1);
+  }
+}
+
+@keyframes spartel {
+  from {
+    transform: rotate(-38deg) scaleY(1.1);
+  }
+
+  to {
+    transform: rotate(38deg) scaleY(0.8);
+  }
+}
+
+@keyframes moonwalkPositie {
+  0%,
+  100% {
+    transform: translateX(calc(100cqw - 108px));
+  }
+
+  50% {
+    transform: translateX(34px);
+  }
+}
+
+@keyframes richtingWissel {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+
+  50% {
+    transform: scaleX(-1);
+  }
+}
+
+@keyframes glijStap {
+  from {
+    transform: translateX(-1.2px) rotate(-18deg);
+  }
+
+  to {
+    transform: translateX(1.2px) rotate(18deg);
+  }
+}
+
+@keyframes saltoSprong {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg) scale(1.2, 0.78);
+  }
+
+  15% {
+    transform: translateY(-4px) rotate(0deg) scale(0.88, 1.15);
+  }
+
+  55% {
+    transform: translateY(-19px) rotate(-190deg) scale(1);
+  }
+
+  85% {
+    transform: translateY(-2px) rotate(-360deg) scale(0.95, 1.08);
+  }
+}
+
+@keyframes regenboog {
+  0% {
+    fill: #ff4d4d;
+  }
+
+  20% {
+    fill: #ffd23f;
+  }
+
+  40% {
+    fill: #22c55e;
+  }
+
+  60% {
+    fill: #3b82f6;
+  }
+
+  80% {
+    fill: #d946ef;
+  }
+
+  100% {
+    fill: #ff4d4d;
+  }
+}
+
+@keyframes discoWieg {
+  0%,
+  100% {
+    transform: rotate(-14deg) scale(1.05, 0.95);
+  }
+
+  50% {
+    transform: rotate(14deg) scale(0.95, 1.05);
+  }
+}
+
+@keyframes discoLinks {
+  from {
+    transform: rotate(-75deg);
+  }
+
+  to {
+    transform: rotate(55deg);
+  }
+}
+
+@keyframes discoRechts {
+  from {
+    transform: rotate(-85deg);
+  }
+
+  to {
+    transform: rotate(45deg);
+  }
+}
+
+@keyframes paniekPositie {
+  0%,
+  100% {
+    transform: translateX(34px);
+  }
+
+  25% {
+    transform: translateX(calc(72cqw - 76px));
+  }
+
+  50% {
+    transform: translateX(calc(24cqw + 16px));
+  }
+
+  75% {
+    transform: translateX(calc(100cqw - 108px));
+  }
+}
+
+@keyframes paniekRichting {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+
+  25% {
+    transform: scaleX(-1);
+  }
+
+  50% {
+    transform: scaleX(1);
+  }
+
+  75% {
+    transform: scaleX(-1);
+  }
+}
+
+@keyframes fladderLinks {
+  from {
+    transform: rotate(-85deg);
+  }
+
+  to {
+    transform: rotate(75deg);
+  }
+}
+
+@keyframes fladderRechts {
+  from {
+    transform: rotate(85deg);
+  }
+
+  to {
+    transform: rotate(-75deg);
+  }
+}
+
+@keyframes druppel {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes oogRol {
+  0% {
+    transform: translate(0, 0);
+  }
+
+  25% {
+    transform: translate(0.45px, 0.45px);
+  }
+
+  50% {
+    transform: translate(-0.45px, 0.45px);
+  }
+
+  75% {
+    transform: translate(-0.45px, -0.45px);
+  }
+
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes jongleer1 {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+
+  33% {
+    transform: translate(5px, -5px);
+  }
+
+  66% {
+    transform: translate(10px, 0);
+  }
+}
+
+@keyframes jongleer2 {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+
+  33% {
+    transform: translate(5px, 5px);
+  }
+
+  66% {
+    transform: translate(-5px, 5px);
+  }
+}
+
+@keyframes jongleer3 {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+
+  33% {
+    transform: translate(-10px, 0);
+  }
+
+  66% {
+    transform: translate(-5px, -5px);
+  }
+}
+
+@keyframes uitglijder {
+  0%,
+  12% {
+    transform: translateX(0) rotate(0deg);
+  }
+
+  30% {
+    transform: translate(14px, -16px) rotate(-55deg);
+  }
+
+  50%,
+  78% {
+    transform: translate(18px, 3px) rotate(-92deg);
+  }
+
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+}
+
+@keyframes sterDraai {
+  0%,
+  100% {
+    transform: translateX(-1.5px) scale(0.9);
+  }
+
+  50% {
+    transform: translateX(1.5px) scale(1.2);
+  }
+}
+
+@keyframes cafeineTril {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+
+  25% {
+    transform: translate(-1.8px, -1.2px);
+  }
+
+  50% {
+    transform: translate(1.8px, 0.8px);
+  }
+
+  75% {
+    transform: translate(-1.2px, 1.4px);
+  }
+}
+
+@keyframes slok {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+
+  40%,
+  60% {
+    transform: rotate(-68deg) translate(-2px, -1px);
+  }
+}
+
+@keyframes scheetLancering {
+  0%,
+  18% {
+    transform: translate(-8px, 0) scale(1.12, 0.85) rotate(0deg);
+  }
+
+  45% {
+    transform: translate(22px, -16px) scale(0.9, 1.12) rotate(16deg);
+  }
+
+  75% {
+    transform: translate(8px, -4px) rotate(-6deg);
+  }
+
+  100% {
+    transform: translate(-8px, 0) rotate(0deg);
+  }
+}
+
+@keyframes wolkPuf {
+  0%,
+  15% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+
+  25% {
+    opacity: 0.95;
+    transform: scale(1.2) translateX(-3px);
+  }
+
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(2) translate(-12px, -5px);
+  }
+}
+
+@keyframes ballon {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  55%,
+  68% {
+    transform: scale(1.38, 1.28) translateY(-2px);
+    fill: $rood;
+  }
+
+  82% {
+    transform: scale(0.78, 1.18) rotate(10deg);
+  }
+}
+
+@keyframes zweefVlucht {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(-4deg);
+  }
+
+  35% {
+    transform: translate(16px, -11px) rotate(6deg);
+  }
+
+  70% {
+    transform: translate(-14px, -9px) rotate(-8deg);
+  }
+}
+
+@keyframes propellorSpin {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+
+  50% {
+    transform: scaleX(0.08);
+  }
+}
+
+@keyframes gekkeWieg {
+  0%,
+  100% {
+    transform: rotate(-13deg) translateY(0);
+  }
+
+  50% {
+    transform: rotate(13deg) translateY(-4px);
+  }
+}
+
+@keyframes tongFlapper {
+  from {
+    transform: scaleY(0.8) rotate(-12deg);
+  }
+
+  to {
+    transform: scaleY(1.35) rotate(12deg);
+  }
+}
+
+@keyframes jellySchud {
+  0%,
+  100% {
+    transform: scale(1.22, 0.78);
+  }
+
+  50% {
+    transform: scale(0.82, 1.24) translateY(-5px);
+  }
+}
+
+@keyframes heupSchud {
+  from {
+    transform: translateX(-2px) rotate(-9deg);
+  }
+
+  to {
+    transform: translateX(2px) rotate(9deg);
+  }
+}
+
+@keyframes ramLinks {
+  from {
+    transform: rotate(-55deg);
+  }
+
+  to {
+    transform: rotate(25deg);
+  }
+}
+
+@keyframes ramRechts {
+  from {
+    transform: rotate(55deg);
+  }
+
+  to {
+    transform: rotate(-25deg);
+  }
+}
+
+@keyframes timmerWild {
+  0% {
+    transform: rotate(-105deg);
+  }
+
+  75% {
+    transform: rotate(30deg);
+  }
+
+  100% {
+    transform: rotate(-105deg);
+  }
+}
+
+@keyframes timmerSchok {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-4deg);
+  }
+
+  75% {
+    transform: translateY(2px) rotate(8deg) scale(1.06, 0.94);
+  }
+}
+
+@keyframes klaarSaltoWeg {
+  0% {
+    transform: translateX(0) rotate(0deg);
+    opacity: 1;
+  }
+
+  35% {
+    transform: translate(30px, -20px) rotate(360deg);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateX(200px) rotate(375deg);
+    opacity: 0;
+  }
+}
+
+@keyframes boosStuiter {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1.1, 0.9);
+  }
+
+  50% {
+    transform: translate(0, -8px) scale(0.92, 1.12);
+  }
+}
+
 @keyframes dansHop {
   0%,
   100% {
@@ -508,18 +1679,7 @@ $rood: #e5484d;
   }
 
   50% {
-    transform: translateY(-4px);
-  }
-}
-
-@keyframes dansWieg {
-  0%,
-  100% {
-    transform: rotate(-8deg);
-  }
-
-  50% {
-    transform: rotate(8deg);
+    transform: translateY(-5px);
   }
 }
 
@@ -529,7 +1689,7 @@ $rood: #e5484d;
   }
 
   to {
-    transform: rotate(60deg);
+    transform: rotate(65deg);
   }
 }
 
@@ -539,51 +1699,18 @@ $rood: #e5484d;
   }
 
   to {
-    transform: rotate(-60deg);
+    transform: rotate(-65deg);
   }
 }
 
-@keyframes loopBaan {
-  0% {
-    transform: translateX(0) scaleX(1);
-  }
-
-  47% {
-    transform: translateX(110px) scaleX(1);
+@keyframes renPositie {
+  0%,
+  100% {
+    transform: translateX(34px);
   }
 
   50% {
-    transform: translateX(110px) scaleX(-1);
-  }
-
-  97% {
-    transform: translateX(0) scaleX(-1);
-  }
-
-  100% {
-    transform: translateX(0) scaleX(1);
-  }
-}
-
-@keyframes renBaan {
-  0% {
-    transform: translateX(0) scaleX(1);
-  }
-
-  47% {
-    transform: translateX(calc(100cqw - 60px)) scaleX(1);
-  }
-
-  50% {
-    transform: translateX(calc(100cqw - 60px)) scaleX(-1);
-  }
-
-  97% {
-    transform: translateX(0) scaleX(-1);
-  }
-
-  100% {
-    transform: translateX(0) scaleX(1);
+    transform: translateX(calc(100cqw - 108px));
   }
 }
 
@@ -593,17 +1720,17 @@ $rood: #e5484d;
   }
 
   to {
-    transform: rotate(var(--leun)) translateY(-1px);
+    transform: rotate(var(--leun)) translateY(-1.5px);
   }
 }
 
 @keyframes stap {
   from {
-    transform: rotate(-25deg);
+    transform: rotate(-30deg);
   }
 
   to {
-    transform: rotate(25deg);
+    transform: rotate(30deg);
   }
 }
 
@@ -613,7 +1740,7 @@ $rood: #e5484d;
   }
 
   to {
-    transform: translateY(-1px);
+    transform: translateY(-1.5px);
   }
 }
 
@@ -623,26 +1750,7 @@ $rood: #e5484d;
   }
 
   to {
-    transform: rotate(-110deg);
-  }
-}
-
-@keyframes sprong {
-  0%,
-  100% {
-    transform: translateY(0) scale(1.1, 0.85);
-  }
-
-  15% {
-    transform: translateY(0) scale(1);
-  }
-
-  50% {
-    transform: translateY(-14px) scale(0.95, 1.05);
-  }
-
-  85% {
-    transform: translateY(0) scale(1);
+    transform: rotate(-115deg);
   }
 }
 
@@ -655,26 +1763,7 @@ $rood: #e5484d;
   }
 
   50% {
-    transform: scaleY(0.6);
-  }
-}
-
-@keyframes draai {
-  0%,
-  100% {
-    transform: scaleX(1);
-  }
-
-  25% {
-    transform: scaleX(0.1);
-  }
-
-  50% {
-    transform: scaleX(-1);
-  }
-
-  75% {
-    transform: scaleX(0.1);
+    transform: scaleY(0.5);
   }
 }
 
@@ -688,32 +1777,22 @@ $rood: #e5484d;
   }
 }
 
-@keyframes tikRechts {
-  from {
-    transform: rotate(30deg);
-  }
-
-  to {
-    transform: rotate(10deg);
-  }
-}
-
 @keyframes speur {
   0%,
   100% {
-    transform: translateX(0) scaleX(1);
+    transform: translateX(-18px) scaleX(1);
   }
 
   45% {
-    transform: translateX(60px) scaleX(1);
+    transform: translateX(18px) scaleX(1);
   }
 
   50% {
-    transform: translateX(60px) scaleX(-1);
+    transform: translateX(18px) scaleX(-1);
   }
 
   95% {
-    transform: translateX(0) scaleX(-1);
+    transform: translateX(-18px) scaleX(-1);
   }
 }
 
@@ -725,36 +1804,22 @@ $rood: #e5484d;
 
   25%,
   75% {
-    transform: rotate(-45deg);
+    transform: rotate(-55deg);
   }
 
   50% {
-    transform: rotate(-10deg);
-  }
-}
-
-@keyframes timmer {
-  0% {
-    transform: rotate(-80deg);
-  }
-
-  85% {
-    transform: rotate(15deg);
-  }
-
-  100% {
-    transform: rotate(-80deg);
+    transform: rotate(-5deg);
   }
 }
 
 @keyframes wiebel {
   0%,
   100% {
-    transform: rotate(-12deg) translateY(0);
+    transform: rotate(-15deg) translateY(0);
   }
 
   50% {
-    transform: rotate(12deg) translateY(-1px);
+    transform: rotate(15deg) translateY(-1.5px);
   }
 }
 
@@ -765,36 +1830,11 @@ $rood: #e5484d;
 
   25%,
   75% {
-    transform: scale(1.15, 0.55);
+    transform: scale(1.25, 0.48);
   }
 
   100% {
     transform: scaleY(1);
-  }
-}
-
-@keyframes buig {
-  0%,
-  100% {
-    transform: none;
-  }
-
-  40%,
-  60% {
-    transform: translateY(1.5px) rotate(25deg) scaleY(0.85);
-  }
-}
-
-@keyframes weglopen {
-  0%,
-  40% {
-    transform: translateX(0);
-    opacity: 1;
-  }
-
-  100% {
-    transform: translateX(160px);
-    opacity: 0;
   }
 }
 
@@ -831,7 +1871,7 @@ $rood: #e5484d;
   }
 
   30% {
-    transform: translateY(-16px) scale(1.15);
+    transform: translateY(-18px) scale(1.2);
   }
 
   60% {
@@ -839,7 +1879,7 @@ $rood: #e5484d;
   }
 
   80% {
-    transform: translateY(-3px);
+    transform: translateY(-4px);
   }
 
   100% {
@@ -854,15 +1894,15 @@ $rood: #e5484d;
   }
 
   25% {
-    transform: translateY(-5px) rotate(-8deg);
+    transform: translateY(-6px) rotate(-10deg);
   }
 
   50% {
-    transform: translateY(0) rotate(8deg);
+    transform: translateY(0) rotate(10deg);
   }
 
   75% {
-    transform: translateY(-2px) rotate(-4deg);
+    transform: translateY(-3px) rotate(-5deg);
   }
 }
 
@@ -912,8 +1952,321 @@ $rood: #e5484d;
   }
 }
 
-@keyframes sneeuw {
-  to {
-    transform: translateY(90px);
+// ---- Showcase (/poppetje) ----
+
+.showcaseHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ruimte-3);
+  width: 100%;
+  padding-right: var(--ruimte-2);
+}
+
+.showcaseGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: dense;
+  gap: var(--ruimte-3);
+
+  @media (max-width: 720px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.showcaseKaart {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ruimte-2);
+  padding: var(--ruimte-3);
+  border: 1px solid var(--glas-rand);
+  border-radius: var(--vorm-md);
+  background: var(--achtergrond-vlak);
+  cursor: pointer;
+  overflow: hidden;
+  transition: background-color 0.14s, border-color 0.14s;
+
+  &:hover {
+    background: var(--hoogte-2-vlak);
+    border-color: var(--accent-standaard);
+  }
+}
+
+.showcaseBreed {
+  grid-column: span 2;
+
+  .showcasePodium {
+    width: 100%;
+    justify-content: flex-start;
+    container-type: inline-size;
+  }
+}
+
+.showcasePodium {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 118px;
+  padding-top: 38px;
+  padding-bottom: 10px;
+
+  .klaar {
+    animation: klaarShowcase 2.4s infinite ease-in-out;
+  }
+
+  .ontploft {
+    animation: ontploftShowcaseLijf 2.6s infinite ease-in;
+  }
+
+  .scherf {
+    animation: scherfShowcase 2.6s infinite cubic-bezier(0.15, 0.8, 0.3, 1);
+  }
+
+  .ontplofFlits {
+    animation: flitsShowcase 2.6s infinite ease-out;
+  }
+}
+
+@keyframes klaarShowcase {
+  0%,
+  15% {
+    transform: translateX(-14px) rotate(0deg);
+    opacity: 1;
+  }
+
+  50% {
+    transform: translate(12px, -16px) rotate(360deg);
+    opacity: 1;
+  }
+
+  85% {
+    transform: translateX(46px) rotate(370deg);
+    opacity: 0;
+  }
+
+  86%,
+  100% {
+    transform: translateX(-14px) rotate(0deg);
+    opacity: 0;
+  }
+}
+
+@keyframes ontploftShowcaseLijf {
+  0% {
+    scale: 1;
+  }
+
+  28% {
+    scale: 1.25;
+    fill: $rood;
+  }
+
+  30%,
+  100% {
+    scale: 1;
+  }
+}
+
+@keyframes scherfShowcase {
+  0%,
+  28% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+
+  85%,
+  100% {
+    transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(0.3);
+    opacity: 0;
+  }
+}
+
+@keyframes flitsShowcase {
+  0%,
+  27%,
+  55%,
+  100% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+
+  30% {
+    opacity: 0.9;
+    transform: scale(1.2);
+  }
+
+  50% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+@keyframes knipperStraal {
+  from {
+    opacity: 0.15;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes wheelieSteiger {
+  0%,
+  100% {
+    transform: rotate(-8deg) translateY(0);
+  }
+
+  35%,
+  75% {
+    transform: rotate(-28deg) translateY(-3px);
+  }
+}
+
+@keyframes wheelieRij {
+  0%,
+  100% {
+    transform: translateX(-6px);
+  }
+
+  50% {
+    transform: translateX(18px);
+  }
+}
+
+@keyframes vonkKnetter {
+  from {
+    opacity: 0.4;
+    transform: scale(0.8) translateX(0);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1.25) translate(-2px, -1px);
+  }
+}
+
+@keyframes driftPositie {
+  0%,
+  100% {
+    transform: translateX(34px);
+  }
+
+  50% {
+    transform: translateX(calc(100cqw - 108px));
+  }
+}
+
+@keyframes driftRichting {
+  0%,
+  100% {
+    transform: scaleX(1) skewX(-10deg);
+  }
+
+  50% {
+    transform: scaleX(-1) skewX(10deg);
+  }
+}
+
+@keyframes driftHoek {
+  from {
+    transform: rotate(-7deg) translateY(0);
+  }
+
+  to {
+    transform: rotate(9deg) translateY(-2px);
+  }
+}
+
+@keyframes borstelDraai {
+  from {
+    transform: rotate(0deg) scale(0.95);
+  }
+
+  to {
+    transform: rotate(360deg) scale(1.05);
+  }
+}
+
+@keyframes schrobSchud {
+  from {
+    transform: translateX(-1.4px) scale(0.96, 1.04);
+  }
+
+  to {
+    transform: translateX(1.4px) scale(1.04, 0.96);
+  }
+}
+
+@keyframes flitspaalFlits {
+  0%,
+  18%,
+  26%,
+  34%,
+  100% {
+    opacity: 0;
+  }
+
+  21%,
+  29% {
+    opacity: 0.92;
+  }
+}
+
+@keyframes noodstopDuik {
+  0%,
+  18% {
+    transform: translateX(-12px) rotate(0deg);
+  }
+
+  28% {
+    transform: translateX(2px) rotate(18deg) scale(0.94, 1.06);
+  }
+
+  55%,
+  75% {
+    transform: translateX(0) rotate(11deg);
+  }
+
+  100% {
+    transform: translateX(-12px) rotate(0deg);
+  }
+}
+
+@keyframes brugTakel {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  40%,
+  70% {
+    transform: translateY(-6.5px);
+  }
+}
+
+@keyframes brugTakelPoot {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+
+  45% {
+    transform: translateY(-6.5px) rotate(-18deg);
+  }
+
+  65% {
+    transform: translateY(-6.5px) rotate(18deg);
+  }
+}
+
+.showcaseLabel {
+  position: relative;
+  z-index: 1;
+  font: 600 12px/15px var(--tekst-familie);
+  color: var(--tekst-gedempt);
+  text-align: center;
 }

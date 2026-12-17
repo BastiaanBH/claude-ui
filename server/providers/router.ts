@@ -140,8 +140,8 @@ export const chooseRoute = async (input: RouteInput): Promise<Route | null> => {
     if (task.edits && c.provider !== 'claude' && !canWrite(input.mode)) {
       return false;
     }
-    // De Gemini- en Antigravity-CLI krijgen hier geen afbeeldingen mee.
-    return !(input.hasImages && (c.provider === 'gemini' || c.provider === 'antigravity'));
+    // De Gemini-CLI krijgt hier geen afbeeldingen mee; Antigravity leest ze zelf via read_file.
+    return !(input.hasImages && c.provider === 'gemini');
   });
   if (usable.length === 0) {
     return null;

@@ -224,3 +224,43 @@
   margin: 0;
   color: var(--tekst-gedempt);
 }
+
+.todos {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  @include stijl.klein;
+  color: var(--tekst-gedempt);
+
+  li {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+}
+
+.todoMark {
+  flex: 0 0 12px;
+  font-size: 11px;
+  color: var(--tekst-vaag);
+}
+
+.todoActive {
+  color: var(--tekst-hoofd);
+  font-weight: 600;
+
+  .todoMark {
+    color: var(--accent-standaard);
+  }
+}
+
+.todoDone {
+  color: var(--tekst-vaag);
+
+  .todoMark {
+    color: var(--status-positief);
+  }
+}

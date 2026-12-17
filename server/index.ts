@@ -32,6 +32,7 @@ import {
   savedSettings,
   savedTabs,
   savedUi,
+  saveSessionMeta,
   saveSettings,
   saveTabs,
   saveUi,
@@ -40,10 +41,13 @@ import {
   updateAccount,
   withClaudeConfigDir,
 } from './projects.js';
-import { Conversation } from './conversation.js';
-import { pickerModels } from './providers/catalog.js';
+import { Conversation, parseExternalSessionId } from './conversation.js';
+import { pickerModels, providerOf } from './providers/catalog.js';
 import { providerLimits, refreshAntigravityUsage } from './providers/limits.js';
-import { discoverAntigravityModels } from './providers/antigravity.js';
+import { discoverAntigravityModels, loadAntigravityHistory, loadAntigravitySubagent } from './providers/antigravity.js';
+import { loadCodexHistory } from './providers/codex.js';
+import type { TurnRecord } from './providers/external.js';
+import { loadGeminiHistory } from './providers/gemini.js';
 import { blockProvider, providerStatuses, setProviderEnabled, unblockProvider } from './providers/status.js';
 import { getLastLimits, setLastLimits } from './session.js';
 import { fetchUsage, limitsFromReport } from './usage.js';
@@ -144,6 +148,7 @@ app.get('/health', async () => ({ ok: true }));
 const handleConnection = async (ws: WebSocket) => {
   let cwd: string | null = null;
   let resumeId: string | null = null;
+  let resumedTurns: TurnRecord[] = [];
   let session: Conversation | null = null;
   let accountId = DEFAULT_ACCOUNT_ID;
   let explicitAccount = false;
@@ -155,7 +160,15 @@ const handleConnection = async (ws: WebSocket) => {
     }
   };
 
-  const sendSessions = async () => send({ type: 'sessions', sessions: await allSessions(accountId) });
+  const sendSessions = async () => {
+    const sessions = await allSessions(accountId);
+    send({ type: 'sessions', sessions });
+    for (const [broadcast, handle] of connections) {
+      if (broadcast !== send && handle.accountId() === accountId) {
+        broadcast({ type: 'sessions', sessions });
+      }
+    }
+  };
 
   const switchAccount = async (nextId: string, persistForProject = false) => {
     const target = accountById(nextId).id;
@@ -169,6 +182,7 @@ const handleConnection = async (ws: WebSocket) => {
     }
     closeSession();
     resumeId = null;
+    resumedTurns = [];
     settings = savedSettings(accountId);
     const claudeDir = accountConfigDir(accountId);
     send({ type: 'accounts', accounts: savedAccounts(), accountId });
@@ -191,9 +205,13 @@ const handleConnection = async (ws: WebSocket) => {
     closeSession();
     cwd = dir;
     resumeId = null;
+    resumedTurns = [];
     const bound = projectAccount(cwd);
     if (bound && !explicitAccount && bound !== accountId) {
       await switchAccount(bound, false);
+    } else {
+      settings = savedSettings(accountId);
+      send({ type: 'settings', ...settings });
     }
     send({ type: 'project', cwd, recent: await addRecent(cwd) });
     return true;
@@ -216,6 +234,7 @@ const handleConnection = async (ws: WebSocket) => {
           void sendSessions();
         },
         accountId,
+        resumedTurns,
       );
       session = current;
     }
@@ -232,8 +251,54 @@ const handleConnection = async (ws: WebSocket) => {
   const resumeSession = async (sessionId: string, dir: string) => {
     closeSession();
     resumeId = sessionId;
+    const ext = parseExternalSessionId(sessionId);
+    if (ext) {
+      const loaded =
+        ext.provider === 'antigravity'
+          ? await loadAntigravityHistory(ext.rawId)
+          : ext.provider === 'openai'
+            ? await loadCodexHistory(ext.rawId)
+            : await loadGeminiHistory(ext.rawId);
+      resumedTurns = loaded.turns;
+      send({ type: 'history', sessionId, items: loaded.items });
+      if (loaded.contextTokens) {
+        const max = loaded.maxTokens ?? 1_000_000;
+        const percentage = Math.min(100, Math.round((loaded.contextTokens / max) * 100));
+        send({ type: 'context', percentage, totalTokens: loaded.contextTokens, maxTokens: max });
+      }
+      if (settings.model !== AUTO_MODEL) {
+        const models = await allModels(accountId);
+        const exact = loaded.model ? models.find((m) => m.value === loaded.model) : undefined;
+        const fallback = providerOf(settings.model ?? '') !== ext.provider ? models.find((m) => m.provider === ext.provider) : undefined;
+        const chosen = exact ?? fallback;
+        if (chosen && (chosen.value !== settings.model || (loaded.effort && loaded.effort !== settings.effort))) {
+          settings = {
+            ...settings,
+            model: chosen.value,
+            ...(loaded.effort && chosen.efforts.includes(loaded.effort) ? { effort: loaded.effort } : {}),
+          };
+          send({ type: 'settings', ...settings });
+        }
+      }
+      return;
+    }
+
     const messages = await withClaudeConfigDir(accountConfigDir(accountId), () => getSessionMessages(sessionId, { dir }));
-    send({ type: 'history', sessionId, items: historyItems(messages) });
+    const items = historyItems(messages);
+    resumedTurns = items.flatMap((item): TurnRecord[] =>
+      item.kind === 'user' && item.text
+        ? [{ role: 'user', provider: 'claude', text: item.text }]
+        : item.kind === 'assistant' && item.text
+          ? [{ role: 'assistant', provider: 'claude', text: item.text }]
+          : [],
+    );
+    send({ type: 'history', sessionId, items });
+    if (settings.model !== AUTO_MODEL && providerOf(settings.model ?? '') !== 'claude') {
+      const saved = savedSettings(accountId);
+      const claudeDefault = saved.model && providerOf(saved.model) === 'claude' ? saved.model : null;
+      settings = { ...settings, model: claudeDefault };
+      send({ type: 'settings', ...settings });
+    }
     const tokens = lastContextTokens(messages);
     // Zonder bekend vensterformaat: meer dan 200k tokens kan alleen in een venster van 1M.
     const max = savedContextMax(accountId) ?? (tokens > 200_000 ? 1_000_000 : 200_000);
@@ -264,6 +329,9 @@ const handleConnection = async (ws: WebSocket) => {
       case 'new_session':
         closeSession();
         resumeId = null;
+        resumedTurns = [];
+        settings = savedSettings(accountId);
+        send({ type: 'settings', ...settings });
         return;
       case 'resume_session':
         if (event.cwd !== cwd && !(await openProject(event.cwd))) {
@@ -275,14 +343,22 @@ const handleConnection = async (ws: WebSocket) => {
         if (!(await openProject(event.cwd))) {
           return;
         }
-        await moveSession(event.sessionId, cwd as string, accountId);
+        if (parseExternalSessionId(event.sessionId)) {
+          await saveSessionMeta(event.sessionId, { cwd: cwd as string });
+        } else {
+          await moveSession(event.sessionId, cwd as string, accountId);
+        }
         await resumeSession(event.sessionId, cwd as string);
         await sendSessions();
         return;
       case 'rename_session':
-        await withClaudeConfigDir(accountConfigDir(accountId), () => renameSession(event.sessionId, event.title));
-        if (session?.sessionId === event.sessionId) {
-          await session.rename(event.title);
+        if (parseExternalSessionId(event.sessionId)) {
+          await saveSessionMeta(event.sessionId, { title: event.title });
+        } else {
+          await withClaudeConfigDir(accountConfigDir(accountId), () => renameSession(event.sessionId, event.title));
+          if (session?.sessionId === event.sessionId) {
+            await session.rename(event.title);
+          }
         }
         await sendSessions();
         return;
@@ -341,6 +417,12 @@ const handleConnection = async (ws: WebSocket) => {
         const sessionId = session?.sessionId ?? resumeId;
         if (!cwd || !sessionId) {
           send({ type: 'subagent', toolUseId: event.toolUseId, items: [] });
+          return;
+        }
+        const ext = parseExternalSessionId(sessionId);
+        if (ext) {
+          const items = ext.provider === 'antigravity' ? await loadAntigravitySubagent(ext.rawId, event.toolUseId) : [];
+          send({ type: 'subagent', toolUseId: event.toolUseId, items });
           return;
         }
         const claudeDir = accountConfigDir(accountId);
@@ -496,7 +578,7 @@ const handleConnection = async (ws: WebSocket) => {
         send({ type: 'settings', ...settings });
         return;
       case 'save_ui':
-        await saveUi({ opacity: event.opacity, sidebarOpen: event.sidebarOpen, sidebarWidth: event.sidebarWidth, dockWidth: event.dockWidth, dockSide: event.dockSide, thema: event.thema, meldingen: event.meldingen, accent: event.accent, speechLanguage: event.speechLanguage, speechModel: event.speechModel, promptSuggestions: event.promptSuggestions, geluid: event.geluid, kerst: event.kerst, shortcuts: event.shortcuts });
+        await saveUi({ opacity: event.opacity, sidebarOpen: event.sidebarOpen, sidebarWidth: event.sidebarWidth, dockWidth: event.dockWidth, dockSide: event.dockSide, thema: event.thema, meldingen: event.meldingen, accent: event.accent, speechLanguage: event.speechLanguage, speechModel: event.speechModel, promptSuggestions: event.promptSuggestions, geluid: event.geluid, kerst: event.kerst, kerstKleuren: event.kerstKleuren, sneeuw: event.sneeuw, poppetjeStijl: event.poppetjeStijl === 'claude' ? 'claude' : 'broekhuis', shortcuts: event.shortcuts });
         return;
       case 'question_response':
         session?.answerQuestion(event.id, event.answers, event.chat);

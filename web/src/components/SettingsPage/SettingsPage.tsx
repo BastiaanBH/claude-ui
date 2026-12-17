@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 import { native } from '../../native';
 import { assignShortcut, comboFromEvent, formatCombo, shortcutCombo, ShortcutId, SHORTCUTS } from '../../shortcuts';
 import { MODELS, SpeechLanguage, SpeechModel } from '../../speech/dictation';
-import { addAccount, closeSettings, openAuth, removeAccount, send, setAccent, setAccount, setAutoCompact, setChrome, setGeluid, setKerst, setMeldingen, setOpacity, setPromptSuggestions, setSpeech, setThema, updateAccount, useApp, useStore } from '../../store';
-import type { Thema } from '../../../../shared/protocol';
+import { addAccount, closeSettings, openAuth, removeAccount, send, setAccent, setAccount, setAllesKerst, setAutoCompact, setChrome, setGeluid, setKerst, setKerstKleuren, setMeldingen, setOpacity, setPoppetjeStijl, setPromptSuggestions, setSneeuw, setSpeech, setThema, updateAccount, useApp, useStore } from '../../store';
+import type { PoppetjeStijl, Thema } from '../../../../shared/protocol';
 import { Knop, Schakelaar, Segmentbalk } from '../../vertex';
 import Dialog from '../ui/Dialog';
 import { UpdateActies, updateTekst } from '../UpdateMelding/UpdateMelding';
@@ -277,6 +277,9 @@ const SettingsPage = () => {
   const chrome = useApp((s) => s.chrome);
   const geluid = useApp((s) => s.geluid);
   const kerst = useApp((s) => s.kerst);
+  const kerstKleuren = useApp((s) => s.kerstKleuren);
+  const sneeuw = useApp((s) => s.sneeuw);
+  const poppetjeStijl = useApp((s) => s.poppetjeStijl);
   const providers = useApp((s) => s.providers);
   const huidig = (accent ?? STANDAARD_ACCENT).toLowerCase();
   const eigen = !KLEUREN.some((kleur) => kleur.hex === huidig);
@@ -305,10 +308,19 @@ const SettingsPage = () => {
             onKies={(waarde) => setThema(waarde as Thema)}
           />
         </Row>
-        <Row label="Kerstthema" hint="Kerstkleuren, sneeuw, kerstbomen en af en toe de kerstman.">
-          <Schakelaar aria-label="Kerstthema" aan={kerst} onChange={(event) => setKerst(event.target.checked)} />
+        <Row label="Kerst (alles)" hint="Zet kerstkleuren, kerstversiering, kerstmuts en sneeuw in één keer aan of uit.">
+          <Schakelaar aria-label="Kerst (alles)" aan={kerst || kerstKleuren || sneeuw} onChange={(event) => setAllesKerst(event.target.checked)} />
         </Row>
-        <Row label="Accentkleur" hint={kerst ? 'Zet het kerstthema uit om een eigen accentkleur te gebruiken.' : 'De kleur van knoppen, links en markeringen.'}>
+        <Row label="Kerstkleuren" hint="Dennengroene achtergrond en kerstrode accenten.">
+          <Schakelaar aria-label="Kerstkleuren" aan={kerstKleuren} onChange={(event) => setKerstKleuren(event.target.checked)} />
+        </Row>
+        <Row label="Kerstversiering" hint="Kerstbomen, lichtsnoer, kerstmuts en af en toe de kerstman.">
+          <Schakelaar aria-label="Kerstversiering" aan={kerst} onChange={(event) => setKerst(event.target.checked)} />
+        </Row>
+        <Row label="Sneeuw" hint="Vallende sneeuw en sneeuwhopen naast de chat.">
+          <Schakelaar aria-label="Sneeuw" aan={sneeuw} onChange={(event) => setSneeuw(event.target.checked)} />
+        </Row>
+        <Row label="Accentkleur" hint={kerstKleuren ? 'Zet kerstkleuren uit om een eigen accentkleur te gebruiken.' : 'De kleur van knoppen, links en markeringen.'}>
           <div className={styles.swatches} role="radiogroup" aria-label="Accentkleur">
             {KLEUREN.map((kleur) => (
               <button
@@ -344,6 +356,17 @@ const SettingsPage = () => {
             onChange={(event) => setOpacity(Number(event.target.value))}
           />
           <span className={styles.value}>{opacity}%</span>
+        </Row>
+        <Row label="Poppetje" hint="Broekhuis-autootje ('Beweegt mensen!') of het klassieke oranje Claude-poppetje. Typ /poppetje voor alle moves.">
+          <Segmentbalk
+            label="Poppetje"
+            opties={[
+              { waarde: 'broekhuis', label: 'Broekhuis' },
+              { waarde: 'claude', label: 'Claude' },
+            ]}
+            waarde={poppetjeStijl}
+            onKies={(waarde) => setPoppetjeStijl(waarde as PoppetjeStijl)}
+          />
         </Row>
         <Row label="Geluid" hint="De geluidjes van het poppetje onderaan de chat.">
           <Schakelaar aria-label="Geluid" aan={geluid} onChange={(event) => setGeluid(event.target.checked)} />

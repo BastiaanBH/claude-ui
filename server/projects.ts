@@ -7,6 +7,9 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import type { AdvisorModel, ClaudeAccount, Effort, Limits, Mode, ModelOption, ProviderId, SavedTabs, SessionSummary, UiSettings } from '../shared/protocol.js';
 import { claudeEnv, defaultClaudeDir, isHomeClaudeDir, readAdvisorSync } from './config.js';
+import { listAntigravitySessions, type RawProviderSession } from './providers/antigravity.js';
+import { listCodexSessions } from './providers/codex.js';
+import { listGeminiSessions } from './providers/gemini.js';
 
 export const DEFAULT_ACCOUNT_ID = 'default';
 
@@ -49,6 +52,7 @@ type Config = {
   accounts?: ClaudeAccount[];
   projectAccounts?: Record<string, string>;
   accountState?: Record<string, AccountState>;
+  sessionMeta?: Record<string, { title?: string; cwd?: string }>;
 };
 
 const readConfig = (): Config => {
@@ -321,11 +325,41 @@ export const detectDuplicateConnectors = async (accountId = DEFAULT_ACCOUNT_ID) 
 };
 
 /** Weergave-instellingen (dekking, zijbalk); in de backend omdat de poort, en dus de opslag van het venster, per start wisselt. */
-export const savedUi = (): UiSettings => ({ opacity: 100, sidebarOpen: true, sidebarWidth: 276, dockWidth: 460, dockSide: 'right', thema: 'systeem', meldingen: true, accent: null, speechLanguage: 'nl', speechModel: 'base', promptSuggestions: true, geluid: false, kerst: true, shortcuts: {}, ...readConfig().ui });
+export const savedUi = (): UiSettings => {
+  const ui = readConfig().ui;
+  return {
+    opacity: 100,
+    sidebarOpen: true,
+    sidebarWidth: 276,
+    dockWidth: 460,
+    dockSide: 'right',
+    thema: 'systeem',
+    meldingen: true,
+    accent: null,
+    speechLanguage: 'nl',
+    speechModel: 'base',
+    promptSuggestions: true,
+    geluid: false,
+    kerst: true,
+    kerstKleuren: true,
+    sneeuw: true,
+    shortcuts: {},
+    ...ui,
+    poppetjeStijl: ui?.poppetjeStijl === 'claude' ? 'claude' : 'broekhuis',
+  };
+};
 export const saveUi = (ui: UiSettings) => writeConfig({ ui });
 
 export const savedTabs = (): SavedTabs => readConfig().tabs ?? { tabs: [], active: 0 };
 export const saveTabs = (tabs: SavedTabs) => writeConfig({ tabs });
+
+export const sessionMetaOf = (sessionId: string) => readConfig().sessionMeta?.[sessionId];
+
+export const saveSessionMeta = async (sessionId: string, patch: { title?: string; cwd?: string }) => {
+  const all = readConfig().sessionMeta ?? {};
+  const prev = all[sessionId] ?? {};
+  await writeConfig({ sessionMeta: { ...all, [sessionId]: { ...prev, ...patch } } });
+};
 
 export const isWithinRoot = (dir: string) => {
   const resolved = path.resolve(dir);
@@ -500,14 +534,26 @@ const withCwd = async <T extends { sessionId: string; cwd?: string }>(sessions: 
 };
 
 // Sessies binnen de standaardmap of in een recent geopende map; `repo` is de naam van het project,
-// zodat sessies in submappen bij hun repo staan.
+// zodat sessies in submappen bij hun repo staan. Bevat naast Claude ook Antigravity-, Codex- en Gemini-gesprekken.
 export const allSessions = async (accountId = DEFAULT_ACCOUNT_ID): Promise<SessionSummary[]> => {
   const recent = await readRecent();
-  const known = (dir: string) => isWithinRoot(dir) || recent.some((r) => dir === r || dir.startsWith(r + path.sep));
-  const listed = await withClaudeConfigDir(accountConfigDir(accountId), () => listSessions({ limit: 500 }));
-  return (await withCwd(listed, accountId))
+  const dirsResult = await listDirs().catch(() => ({ path: root, dirs: [] as string[] }));
+  const knownProjectDirs = [...new Set([root, ...recent, ...dirsResult.dirs.map((d) => path.join(root, d))])];
+  const known = (dir: string) => {
+    const resolved = path.resolve(dir);
+    return resolved === root || isWithinRoot(resolved) || recent.some((r) => resolved === r || resolved.startsWith(r + path.sep));
+  };
+  const meta = readConfig().sessionMeta ?? {};
+
+  const [claudeListed, agyListed, codexListed, geminiListed] = await Promise.all([
+    withClaudeConfigDir(accountConfigDir(accountId), () => listSessions({ limit: 500 })).catch(() => []),
+    listAntigravitySessions().catch(() => [] as RawProviderSession[]),
+    listCodexSessions().catch(() => [] as RawProviderSession[]),
+    listGeminiSessions(knownProjectDirs).catch(() => [] as RawProviderSession[]),
+  ]);
+
+  const claudeSummaries: SessionSummary[] = (await withCwd(claudeListed, accountId))
     .filter((s) => !s.archived && s.cwd && known(s.cwd))
-    .sort((a, b) => b.lastModified - a.lastModified)
     .map((s) => ({
       sessionId: s.sessionId,
       title: s.customTitle ?? s.summary,
@@ -515,7 +561,33 @@ export const allSessions = async (accountId = DEFAULT_ACCOUNT_ID): Promise<Sessi
       cwd: s.cwd as string,
       repo: repoName(gitRoot(s.cwd as string)),
       branch: s.gitBranch,
+      provider: 'claude',
     }));
+
+  const mapExternal = (list: RawProviderSession[], provider: ProviderId): SessionSummary[] =>
+    list
+      .map((s) => {
+        const override = meta[s.sessionId];
+        const cwd = override?.cwd || s.cwd;
+        const title = override?.title || s.title;
+        return { ...s, cwd, title };
+      })
+      .filter((s) => s.cwd && known(s.cwd))
+      .map((s) => ({
+        sessionId: s.sessionId,
+        title: s.title,
+        lastModified: s.lastModified,
+        cwd: s.cwd,
+        repo: repoName(gitRoot(s.cwd)),
+        provider,
+      }));
+
+  return [
+    ...claudeSummaries,
+    ...mapExternal(agyListed, 'antigravity'),
+    ...mapExternal(codexListed, 'openai'),
+    ...mapExternal(geminiListed, 'gemini'),
+  ].sort((a, b) => b.lastModified - a.lastModified);
 };
 
 type Helper = { q: Query; ask: (prompt: string) => Promise<SDKResultMessage> };

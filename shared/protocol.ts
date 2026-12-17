@@ -28,6 +28,7 @@ export type SessionSummary = {
   cwd: string;
   repo: string;
   branch?: string;
+  provider?: ProviderId;
 };
 
 export type Usage = { input: number; output: number; cacheRead: number; cacheCreation: number };
@@ -69,7 +70,8 @@ export type UsageReport = {
 export type QuestionOption = { label: string; description: string; preview?: string };
 export type Question = { question: string; header: string; options: QuestionOption[]; multiSelect: boolean };
 export type Thema = 'systeem' | 'licht' | 'donker';
-export type UiSettings = { opacity: number; sidebarOpen: boolean; sidebarWidth: number; dockWidth: number; dockSide: 'left' | 'right'; thema: Thema; meldingen: boolean; accent: string | null; speechLanguage: 'nl' | 'en' | 'auto'; speechModel: 'base' | 'small' | 'turbo'; promptSuggestions: boolean; geluid: boolean; kerst: boolean; shortcuts: Record<string, string> };
+export type PoppetjeStijl = 'claude' | 'broekhuis';
+export type UiSettings = { opacity: number; sidebarOpen: boolean; sidebarWidth: number; dockWidth: number; dockSide: 'left' | 'right'; thema: Thema; meldingen: boolean; accent: string | null; speechLanguage: 'nl' | 'en' | 'auto'; speechModel: 'base' | 'small' | 'turbo'; promptSuggestions: boolean; geluid: boolean; kerst: boolean; kerstKleuren?: boolean; sneeuw?: boolean; poppetjeStijl: PoppetjeStijl; shortcuts: Record<string, string> };
 export type SavedTab = { cwd: string; sessionId: string | null; accountId?: string };
 export type SavedTabs = { tabs: SavedTab[]; active: number };
 export type ClaudeAccount = { id: string; name: string; configDir: string };

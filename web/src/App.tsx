@@ -13,6 +13,7 @@ import SessionSidebar from './components/SessionSidebar/SessionSidebar';
 import StatusBar from './components/StatusBar/StatusBar';
 import { TasksDrawer } from './components/TasksPanel/TasksPanel';
 import SettingsPage from './components/SettingsPage/SettingsPage';
+import { PoppetjeShowcase } from './components/Poppetje/Poppetje';
 import UsagePanel from './components/UsagePanel/UsagePanel';
 import TabBar from './components/TabBar/TabBar';
 import UpdateMelding from './components/UpdateMelding/UpdateMelding';
@@ -27,12 +28,14 @@ const App = () => {
   const usageOpen = useStore((s) => s.usageOpen);
   const authOpen = useStore((s) => s.authOpen);
   const settingsOpen = useStore((s) => s.settingsOpen);
+  const poppetjeShowcase = useApp((s) => s.poppetjeShowcase);
   const configOpen = useStore((s) => s.configOpen);
   const sidebarOpen = useStore((s) => s.sidebarOpen);
   const terminalDocked = useStore((s) => s.terminals.length > 0 && s.terminalMinimized && !s.terminalHidden);
   const dockSide = useStore((s) => s.dockSide);
   const hasPermission = useStore((s) => s.permissions.length > 0);
   const kerst = useApp((s) => s.kerst);
+  const sneeuw = useApp((s) => s.sneeuw);
   const apiKeyInUse = apiKeySource !== null && apiKeySource !== 'none';
 
   return (
@@ -64,8 +67,9 @@ const App = () => {
       {usageOpen && <UsagePanel />}
       {authOpen && <AuthPanel />}
       {settingsOpen && <SettingsPage />}
+      {poppetjeShowcase && <PoppetjeShowcase />}
       <Notices />
-      {kerst && <Kerst />}
+      {(kerst || sneeuw) && <Kerst kerst={kerst} sneeuw={sneeuw} />}
     </div>
   );
 };

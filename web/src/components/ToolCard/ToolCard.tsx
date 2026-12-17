@@ -76,6 +76,10 @@ const summary = (tool: ToolItem) => {
       .map((q, index) => (answers ? `${q.header}: ${answers[index]}` : q.header))
       .join(' · ');
   }
+  if (tool.name === 'FileChange' && Array.isArray(input.changes)) {
+    const changes = input.changes as { path?: string }[];
+    return changes.map((c) => str(c.path)).filter(Boolean).join(', ');
+  }
   return (
     str(input.command) ||
     str(input.file_path) ||
@@ -97,7 +101,7 @@ const iconFor = (name: string) => {
   if (name === 'Bash' || name === 'BashOutput') {
     return <SquareTerminal size={12} />;
   }
-  if (['Edit', 'MultiEdit', 'Write', 'NotebookEdit'].includes(name)) {
+  if (['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'FileChange'].includes(name)) {
     return <FilePen size={12} />;
   }
   if (name === 'Read') {
@@ -137,6 +141,22 @@ export const ToolInput = ({ tool }: { tool: ToolItem }) => {
   }
   if (tool.name === 'Bash') {
     return <pre className={styles.code}>$ {str(input.command)}</pre>;
+  }
+  if (tool.name === 'TodoWrite' && Array.isArray(input.todos)) {
+    const todos = input.todos as { title?: string; content?: string; status?: string }[];
+    return (
+      <ul className={styles.todos}>
+        {todos.map((todo, index) => {
+          const status = str(todo.status);
+          return (
+            <li key={index} className={status === 'done' || status === 'completed' ? styles.todoDone : status === 'in_progress' ? styles.todoActive : undefined}>
+              <span className={styles.todoMark}>{status === 'done' || status === 'completed' ? '✓' : status === 'in_progress' ? '●' : '○'}</span>
+              <span>{str(todo.title) || str(todo.content)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    );
   }
   if (tool.name === 'AskUserQuestion') {
     const answers = answersOf(tool);

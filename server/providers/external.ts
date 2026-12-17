@@ -1,9 +1,21 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { createInterface } from 'node:readline';
-import type { Attachment, Effort, Mode, ServerEvent } from '../../shared/protocol.js';
+import type { Attachment, ChatItem, Effort, Mode, ProviderId, ServerEvent } from '../../shared/protocol.js';
 import { saveUpload } from '../session.js';
 
 export type Send = (event: ServerEvent) => void;
+export type TurnRecord = { role: 'user' | 'assistant'; provider: ProviderId; text: string };
+export type ExternalHistory = {
+  items: ChatItem[];
+  turns: TurnRecord[];
+  contextTokens?: number;
+  maxTokens?: number;
+  model?: string;
+  effort?: Effort | null;
+};
 
 export type ExternalRun = {
   cwd: string;
@@ -22,14 +34,88 @@ export const canWrite = (mode: Mode | null) => mode === 'acceptEdits' || mode ==
 
 export const LIMIT_PATTERN = /rate.?limit|usage limit|quota|resource_exhausted|\b429\b/i;
 
+const IMAGE_MIMES: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+};
+
 /** Tekst voor de CLI; bestanden die de CLI niet direct leest staan op schijf en krijgen een pad, zoals bij Claude. */
-export const promptWithAttachments = async (text: string, attachments: Attachment[]) => {
+export const promptWithAttachments = async (text: string, attachments: Attachment[], includeImages = false) => {
   const parts = await Promise.all(
     attachments
-      .filter((a) => a.kind !== 'image')
-      .map(async (a) => (a.kind === 'file' ? `<bijlage naam="${a.name}" pad="${await saveUpload(a)}" />` : `<bestand naam="${a.name}">\n${a.data}\n</bestand>`)),
+      .filter((a) => includeImages || a.kind !== 'image')
+      .map(async (a) => {
+        if (a.kind === 'image') {
+          return `<afbeelding naam="${a.name}" pad="${await saveUpload(a)}" />`;
+        }
+        if (a.kind === 'file' || a.data.length > 48_000) {
+          return `<bijlage naam="${a.name}" pad="${await saveUpload(a)}" />`;
+        }
+        return `<bestand naam="${a.name}">\n${a.data}\n</bestand>`;
+      }),
   );
   return [...parts, text].join('\n\n');
+};
+
+/** Haalt de schone gebruikerstekst en bijlagen uit een ruwe prompt (zonder <USER_REQUEST>, handoff of shell-context). */
+export const extractPromptParts = (raw: string): { text: string; attachments: string[]; imagePaths: string[] } => {
+  const userReq = /<USER_REQUEST>\s*([\s\S]*?)\s*<\/USER_REQUEST>/.exec(raw);
+  let body = userReq ? userReq[1] : raw;
+  body = body
+    .replace(/<ADDITIONAL_METADATA>[\s\S]*?<\/ADDITIONAL_METADATA>\s*/g, '')
+    .replace(/<USER_SETTINGS_CHANGE>[\s\S]*?<\/USER_SETTINGS_CHANGE>\s*/g, '')
+    .replace(/<SYSTEM_MESSAGE>[\s\S]*?<\/SYSTEM_MESSAGE>\s*/g, '')
+    .replace(/<eerder-in-dit-gesprek>[\s\S]*?<\/eerder-in-dit-gesprek>\s*/g, '')
+    .replace(/<bash-input>[\s\S]*?<\/bash-stdout>(?:\s*<bash-exit-code>\d+<\/bash-exit-code>)?\s*/g, '');
+
+  const attachments: string[] = [];
+  const imagePaths: string[] = [];
+  body = body.replace(/<afbeelding\s+naam="([^"]+)"(?:\s+pad="([^"]+)")?\s*\/>\s*/g, (_, name: string, p?: string) => {
+    if (p && existsSync(p)) {
+      imagePaths.push(p);
+    } else {
+      attachments.push(name);
+    }
+    return '';
+  });
+  body = body.replace(/<bijlage\s+naam="([^"]+)"[^>]*\/>\s*/g, (_, name: string) => {
+    attachments.push(name);
+    return '';
+  });
+  body = body.replace(/<bestand\s+naam="([^"]+)"[^>]*>[\s\S]*?<\/bestand>\s*/g, (_, name: string) => {
+    attachments.push(name);
+    return '';
+  });
+
+  return { text: body.trim(), attachments, imagePaths };
+};
+
+export const loadImageDataUrls = async (paths: string[]): Promise<string[]> => {
+  const urls = await Promise.all(
+    paths.map(async (p) => {
+      const mime = IMAGE_MIMES[path.extname(p).toLowerCase()];
+      if (!mime) return null;
+      const buf = await readFile(p).catch(() => null);
+      return buf && buf.length <= 10 * 1024 * 1024 ? `data:${mime};base64,${buf.toString('base64')}` : null;
+    }),
+  );
+  return urls.filter((u): u is string => Boolean(u));
+};
+
+export const cleanTitle = (raw: string): string => {
+  const { text, attachments } = extractPromptParts(raw);
+  const firstLine = text
+    .split('\n')
+    .map((l) => l.trim())
+    .find(Boolean);
+  if (firstLine) {
+    return firstLine.replace(/\s+/g, ' ').slice(0, 140);
+  }
+  return attachments.length > 0 ? attachments.join(', ') : '';
 };
 
 export abstract class ExternalSession {

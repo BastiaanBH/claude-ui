@@ -32,10 +32,12 @@
   --dock-width: 460px;
   --chat-max-breedte: 980px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sneeuw: 168 190 210;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-thema='licht']) {
+    --sneeuw: 255 255 255;
     --glas-vlak: color-mix(in srgb, var(--hoogte-1-vlak) 70%, transparent);
     --glas-vlak-sterk: color-mix(in srgb, var(--hoogte-2-vlak) 78%, transparent);
     --glas-rand: rgb(255 255 255 / 0.1);
@@ -45,6 +47,7 @@
 }
 
 :root[data-thema='donker'] {
+  --sneeuw: 255 255 255;
   --glas-vlak: color-mix(in srgb, var(--hoogte-1-vlak) 70%, transparent);
   --glas-vlak-sterk: color-mix(in srgb, var(--hoogte-2-vlak) 78%, transparent);
   --glas-rand: rgb(255 255 255 / 0.1);
@@ -101,17 +104,6 @@
   --paars-750: #4d1c21;
   --verloop-accent: #c8232c;
   --schaduw-accent: 0 4px 12px -4px rgb(200 35 44 / 0.34);
-  --sneeuw: 168 190 210;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root[data-kerst]:not([data-thema='licht']) {
-    --sneeuw: 255 255 255;
-  }
-}
-
-:root[data-kerst][data-thema='donker'] {
-  --sneeuw: 255 255 255;
 }
 
 *,

@@ -225,10 +225,10 @@ const Vallend = ({ pakketje, onKlaar }: { pakketje: Pakketje; onKlaar: (id: numb
   return (
     <div
       className={boem ? styles.geland : styles.valt}
-      style={{ left: pakketje.x - 30, top: pakketje.y, '--val': `${pakketje.val}px` } as CSSProperties}
+      style={{ left: pakketje.x - 37, top: pakketje.y, '--val': `${pakketje.val}px` } as CSSProperties}
       onAnimationEnd={(e) => e.target === e.currentTarget && setBoem(true)}
     >
-      {boem ? <Ontploffing /> : <Figuur stand="springen" muts klein />}
+      {boem ? <Ontploffing /> : <Figuur stand="salto" muts klein />}
     </div>
   );
 };
@@ -277,8 +277,8 @@ const Kerstman = ({ onKlaar, onLaatVallen }: { onKlaar: () => void; onLaatVallen
   );
 };
 
-/** Kerstdecoratie over de app heen: sneeuw, twee kerstbomen en af en toe de kerstman (alles klikt erdoorheen). */
-const Kerst = () => {
+/** Kerstdecoratie en sneeuw over de app heen (alles klikt erdoorheen). */
+const Kerst = ({ kerst, sneeuw }: { kerst: boolean; sneeuw: boolean }) => {
   const effort = useStore((s) => s.effort);
   const context = useStore((s) => s.context?.percentage ?? 0);
   const [vlucht, setVlucht] = useState(0);
@@ -294,6 +294,11 @@ const Kerst = () => {
   const weg = (id: number) => setPakketjes((lijst) => lijst.filter((p) => p.id !== id));
 
   useEffect(() => {
+    if (!kerst) {
+      setVliegt(false);
+      setPakketjes([]);
+      return;
+    }
     if (vliegt) {
       return;
     }
@@ -305,23 +310,31 @@ const Kerst = () => {
       vlucht === 0 ? 4000 : 120000 + Math.random() * 180000,
     );
     return () => clearTimeout(timer);
-  }, [vliegt, vlucht]);
+  }, [kerst, vliegt, vlucht]);
 
   return (
     // --hoop: hoogte van de sneeuwhopen naast de chat; groeit met de context (0% = geen sneeuw), bomen en sneeuwpop staan erop.
-    <div className={styles.kerst} style={{ '--hoop': `${Math.min(100, context) * 1.6}px` } as CSSProperties}>
-      <Sneeuw hevigheid={HEVIGHEID[effort ?? 'medium']} />
-      <Lichtsnoer />
-      <Sneeuwhoop className={styles.hoopLinks} />
-      <Sneeuwhoop className={styles.hoopRechts} />
-      <Kerstboom className={styles.links} />
-      <Cadeaus className={styles.cadeausLinks} />
-      <Kerstboom className={styles.rechts} />
-      <Sneeuwpop className={styles.sneeuwpopRechts} />
-      {vliegt && <Kerstman key={vlucht} onKlaar={() => setVliegt(false)} onLaatVallen={laatVallen} />}
-      {pakketjes.map((p) => (
-        <Vallend key={p.id} pakketje={p} onKlaar={weg} />
-      ))}
+    <div className={styles.kerst} style={{ '--hoop': sneeuw ? `${Math.min(100, context) * 1.6}px` : '0px' } as CSSProperties}>
+      {sneeuw && (
+        <>
+          <Sneeuw hevigheid={HEVIGHEID[effort ?? 'medium']} />
+          <Sneeuwhoop className={styles.hoopLinks} />
+          <Sneeuwhoop className={styles.hoopRechts} />
+        </>
+      )}
+      {kerst && (
+        <>
+          <Lichtsnoer />
+          <Kerstboom className={styles.links} />
+          <Cadeaus className={styles.cadeausLinks} />
+          <Kerstboom className={styles.rechts} />
+          <Sneeuwpop className={styles.sneeuwpopRechts} />
+          {vliegt && <Kerstman key={vlucht} onKlaar={() => setVliegt(false)} onLaatVallen={laatVallen} />}
+          {pakketjes.map((p) => (
+            <Vallend key={p.id} pakketje={p} onKlaar={weg} />
+          ))}
+        </>
+      )}
     </div>
   );
 };

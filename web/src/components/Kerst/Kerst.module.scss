@@ -201,9 +201,9 @@
   animation: valt 1.4s cubic-bezier(0.45, 0, 0.9, 0.6) forwards;
 }
 
-// Na de landing blijft het poppetje staan waar het viel; de Ontploffing is even groot (60 x 51) als het gewone poppetje.
+// Na de landing blijft het poppetje staan waar het viel; de Ontploffing is even groot (74 x 60) als het gewone poppetje.
 .geland {
-  transform: translateY(calc(var(--val) - 22px));
+  transform: translateY(calc(var(--val) - 27px));
 }
 
 @keyframes valt {
