@@ -8,11 +8,12 @@ $broekhuis-oranje: #f18a00;
   display: flex;
   align-items: flex-end;
   gap: 6px;
-  width: 260px;
+  width: 100%;
   max-width: 100%;
-  min-height: 76px;
+  min-height: 110px;
   margin: 0;
-  padding: var(--ruimte-3) 0 var(--ruimte-2);
+  padding: 40px 64px var(--ruimte-2);
+  box-sizing: border-box;
   border: 0;
   background: none;
   overflow-x: clip;
@@ -1172,11 +1173,11 @@ $broekhuis-oranje: #f18a00;
 @keyframes moonwalkPositie {
   0%,
   100% {
-    transform: translateX(calc(100cqw - 108px));
+    transform: translateX(calc(100cqw - 74px));
   }
 
   50% {
-    transform: translateX(34px);
+    transform: translateX(0);
   }
 }
 
@@ -1280,19 +1281,19 @@ $broekhuis-oranje: #f18a00;
 @keyframes paniekPositie {
   0%,
   100% {
-    transform: translateX(34px);
+    transform: translateX(0);
   }
 
   25% {
-    transform: translateX(calc(72cqw - 76px));
+    transform: translateX(calc(72cqw - 54px));
   }
 
   50% {
-    transform: translateX(calc(24cqw + 16px));
+    transform: translateX(calc(24cqw));
   }
 
   75% {
-    transform: translateX(calc(100cqw - 108px));
+    transform: translateX(calc(100cqw - 74px));
   }
 }
 
@@ -1706,11 +1707,11 @@ $broekhuis-oranje: #f18a00;
 @keyframes renPositie {
   0%,
   100% {
-    transform: translateX(34px);
+    transform: translateX(0);
   }
 
   50% {
-    transform: translateX(calc(100cqw - 108px));
+    transform: translateX(calc(100cqw - 74px));
   }
 }
 
@@ -1780,19 +1781,19 @@ $broekhuis-oranje: #f18a00;
 @keyframes speur {
   0%,
   100% {
-    transform: translateX(-18px) scaleX(1);
+    transform: translateX(-10px) scaleX(1);
   }
 
   45% {
-    transform: translateX(18px) scaleX(1);
+    transform: translateX(20px) scaleX(1);
   }
 
   50% {
-    transform: translateX(18px) scaleX(-1);
+    transform: translateX(20px) scaleX(-1);
   }
 
   95% {
-    transform: translateX(-18px) scaleX(-1);
+    transform: translateX(-10px) scaleX(-1);
   }
 }
 
@@ -1999,6 +2000,9 @@ $broekhuis-oranje: #f18a00;
 
   .showcasePodium {
     width: 100%;
+    padding-left: 34px;
+    padding-right: 34px;
+    box-sizing: border-box;
     justify-content: flex-start;
     container-type: inline-size;
   }
@@ -2152,11 +2156,11 @@ $broekhuis-oranje: #f18a00;
 @keyframes driftPositie {
   0%,
   100% {
-    transform: translateX(34px);
+    transform: translateX(0);
   }
 
   50% {
-    transform: translateX(calc(100cqw - 108px));
+    transform: translateX(calc(100cqw - 74px));
   }
 }
 

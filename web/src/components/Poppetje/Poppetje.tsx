@@ -37,39 +37,57 @@ const BREDE_BAAN = new Set<string>(['rennen', 'paniek', 'moonwalk', 'drift']);
 type Moment = 'ontploft' | 'boos' | 'fout' | 'klaar' | 'wakker' | 'giechel';
 const DUUR: Record<Moment, number> = { ontploft: 2600, boos: 2000, fout: 1600, klaar: 2400, wakker: 800, giechel: 700 };
 
-const GELUID: Record<Moment, () => void> = {
+const CLAUDE_STAND_GELUID: Record<string, () => void> = {
   ontploft: geluid.ontploffing,
   boos: geluid.boos,
   fout: geluid.fout,
   klaar: geluid.klaar,
   wakker: geluid.wakker,
   giechel: geluid.giechel,
-};
-
-const CLAUDE_ACTIE_GELUID: Partial<Record<Actie, () => void>> = {
+  toestemming: geluid.vraag,
+  slaapt: geluid.slaap,
   scheet: geluid.scheet,
   struikelen: geluid.struikel,
   koffie: geluid.slurp,
+  salto: geluid.springVeer,
+  wheelie: geluid.springVeer,
   drift: geluid.piepBanden,
   wasstraat: geluid.wasstraat,
   flits: geluid.flitspaal,
   krik: geluid.krik,
 };
 
-const BROEKHUIS_ACTIE_GELUID: Partial<Record<Actie, () => void>> = {
+const BROEKHUIS_STAND_GELUID: Record<string, () => void> = {
+  ontploft: geluid.autoTotalLoss,
+  boos: geluid.autoBoos,
+  fout: geluid.motorStottert,
+  klaar: geluid.autoKlaar,
+  wakker: geluid.startMotor,
+  giechel: geluid.toeter,
+  toestemming: geluid.dashboardGong,
+  slaapt: geluid.motorUit,
   rennen: geluid.vroem,
-  wheelie: geluid.vroem,
-  scheet: geluid.vroem,
-  moonwalk: geluid.piepBanden,
-  breakdance: geluid.piepBanden,
+  wheelie: geluid.wheelieMotor,
+  scheet: geluid.backfire,
   drift: geluid.piepBanden,
-  disco: geluid.toeter,
-  paniek: geluid.toeter,
-  struikelen: geluid.struikel,
-  koffie: geluid.slurp,
+  breakdance: geluid.donutSpin,
+  moonwalk: geluid.parkeersensor,
+  salto: geluid.verkeersdrempel,
+  disco: geluid.showroomTune,
+  paniek: geluid.sirene,
+  jongleren: geluid.pitstop,
+  struikelen: geluid.slipCrash,
+  koffie: geluid.snellader,
+  opblazen: geluid.bandenPomp,
+  helicopter: geluid.helikopterRotor,
+  tong: geluid.toeter,
+  twerken: geluid.lowrider,
   wasstraat: geluid.wasstraat,
   flits: geluid.flitspaal,
-  krik: geluid.krik,
+  krik: geluid.hefbrug,
+  typen: geluid.obdScanner,
+  timmeren: geluid.ratelSleutel,
+  zoeken: geluid.apkKeuring,
 };
 
 const CLAUDE_KRETEN: Partial<Record<string, string[]>> = {
@@ -225,18 +243,28 @@ export const Ontploffing = ({ stijl }: { stijl?: PoppetjeStijl }) => {
   );
 };
 
-/** Officieel 6-driehoeken kompas-embleem van Broekhuis (geschaald uit broekhuis-location-pin.svg). */
-const BroekhuisEmbleem = ({ cx, cy, r }: { cx: number; cy: number; r: number }) => (
-  <g transform={`translate(${cx} ${cy}) scale(${r / 113})`}>
-    <circle r="113" fill="#ffffff" />
-    <polygon fill="#0072CE" points="14.1,0 81.8,-39.1 81.8,-43.7 6.2,0 81.8,43.6 81.8,39" />
-    <polygon fill="#0072CE" points="-7,0 -82.6,-43.7 -82.6,43.6" />
-    <polygon fill="#0072CE" points="-3.7,-5.7 -3.7,-93 -79.3,-49.4" />
-    <polygon fill="#0072CE" points="2.9,-93 2.9,-5.7 78.5,-49.4" />
-    <polygon fill="#0072CE" points="2.9,5.7 2.9,93 78.5,49.3" />
-    <polygon fill="#0072CE" points="-3.7,5.7 -79.3,49.3 -3.7,93" />
-  </g>
-);
+const EMBLEEM_DRIEHOEKEN: [number, number][][] = [
+  [[14.1, 0], [81.8, -39.1], [81.8, -43.7], [6.2, 0], [81.8, 43.6], [81.8, 39]],
+  [[-7, 0], [-82.6, -43.7], [-82.6, 43.6]],
+  [[-3.7, -5.7], [-3.7, -93], [-79.3, -49.4]],
+  [[2.9, -93], [2.9, -5.7], [78.5, -49.4]],
+  [[2.9, 5.7], [2.9, 93], [78.5, 49.3]],
+  [[-3.7, 5.7], [-79.3, 49.3], [-3.7, 93]],
+];
+
+/** Officieel 6-driehoeken kompas-embleem van Broekhuis, direct in viewBox-coördinaten (zonder geneste SVG-transform op .lijf). */
+const BroekhuisEmbleem = ({ cx, cy, r }: { cx: number; cy: number; r: number }) => {
+  const s = r / 113;
+  const d = EMBLEEM_DRIEHOEKEN.map(
+    (punten) => `M${punten.map(([x, y]) => `${(cx + x * s).toFixed(3)},${(cy + y * s).toFixed(3)}`).join('L')}Z`,
+  ).join('');
+  return (
+    <>
+      <circle cx={cx} cy={cy} r={r} fill="#ffffff" />
+      <path fill="#0072CE" d={d} />
+    </>
+  );
+};
 
 type FiguurProps = { stand: string; muts?: boolean; klein?: boolean; stijl?: PoppetjeStijl };
 
@@ -627,11 +655,8 @@ const Poppetje = ({ tabId, actief: actiefTab }: { tabId: number; actief: boolean
     setMoment(m);
     timer.current = window.setTimeout(() => setMoment(null), DUUR[m]);
     if (actiefRef.current) {
-      if (m === 'giechel' && useApp.getState().poppetjeStijl === 'broekhuis') {
-        geluid.toeter();
-      } else {
-        GELUID[m]();
-      }
+      const map = useApp.getState().poppetjeStijl === 'broekhuis' ? BROEKHUIS_STAND_GELUID : CLAUDE_STAND_GELUID;
+      map[m]?.();
     }
   }, []);
   useEffect(
@@ -642,39 +667,50 @@ const Poppetje = ({ tabId, actief: actiefTab }: { tabId: number; actief: boolean
     [],
   );
 
-  // Tussendoor brabbelt (of toetert) hij af en toe wat in zichzelf.
+  // Tussendoor pruttelt het autootje stationair (of brabbelt het robotje) af en toe wat.
   const brabbelt = actief && running && !moment && !slaapt && !wacht;
   useEffect(() => {
     if (!brabbelt) {
       return undefined;
     }
+    const speel = () => {
+      if (useApp.getState().poppetjeStijl === 'broekhuis') {
+        geluid.stationair();
+      } else {
+        geluid.brabbel();
+      }
+    };
     let volgende: number;
     const plan = () => {
       volgende = window.setTimeout(() => {
-        if (useApp.getState().poppetjeStijl === 'broekhuis' && Math.random() < 0.35) {
-          geluid.toeter();
-        } else {
-          geluid.brabbel();
-        }
+        speel();
         plan();
-      }, 2500 + Math.random() * 5000);
+      }, 3000 + Math.random() * 5000);
     };
-    geluid.brabbel();
+    speel();
     plan();
     return () => window.clearTimeout(volgende);
-  }, [brabbelt]);
+  }, [brabbelt, isBroekhuis]);
 
   useEffect(() => {
     if (actief && running && wacht) {
-      geluid.vraag();
+      if (isBroekhuis) {
+        geluid.dashboardGong();
+      } else {
+        geluid.vraag();
+      }
     }
-  }, [actief, running, wacht]);
+  }, [actief, running, wacht, isBroekhuis]);
 
   useEffect(() => {
     if (actief && slaapt) {
-      geluid.slaap();
+      if (isBroekhuis) {
+        geluid.motorUit();
+      } else {
+        geluid.slaap();
+      }
     }
-  }, [actief, slaapt]);
+  }, [actief, slaapt, isBroekhuis]);
 
   let bezigMet: string | null = null;
   let subagent = false;
@@ -756,7 +792,7 @@ const Poppetje = ({ tabId, actief: actiefTab }: { tabId: number; actief: boolean
         ? 'slaapt'
         : geforceerdeActie ?? (GEREEDSCHAP[huidigeTool ?? recenteTool ?? ''] || actieveActie));
 
-  const actieGeluiden = isBroekhuis ? BROEKHUIS_ACTIE_GELUID : CLAUDE_ACTIE_GELUID;
+  const actieGeluiden = isBroekhuis ? BROEKHUIS_STAND_GELUID : CLAUDE_STAND_GELUID;
   const kretenMap = isBroekhuis ? BROEKHUIS_KRETEN : CLAUDE_KRETEN;
 
   useEffect(() => {
@@ -764,7 +800,7 @@ const Poppetje = ({ tabId, actief: actiefTab }: { tabId: number; actief: boolean
       setKreet(null);
       return undefined;
     }
-    const fn = actieGeluiden[stand as Actie];
+    const fn = actieGeluiden[stand];
     if (actiefRef.current && fn) {
       fn();
     }
@@ -904,8 +940,8 @@ export const PoppetjeShowcase = () => {
   const muts = kerst && new Date().getMonth() === 11;
 
   const speelGeluid = (stand: string) => {
-    const map = isBroekhuis ? BROEKHUIS_ACTIE_GELUID : CLAUDE_ACTIE_GELUID;
-    const fn = map[stand as Actie] ?? GELUID[stand as Moment];
+    const map = isBroekhuis ? BROEKHUIS_STAND_GELUID : CLAUDE_STAND_GELUID;
+    const fn = map[stand];
     if (fn) {
       fn();
     } else if (isBroekhuis) {
