@@ -5,6 +5,7 @@ import { readFile, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inboxDir, setupInbox, stopInbox } from './inbox.js';
 import { setupUpdates } from './updates.js';
 
 // De app-bestanden zelf (preload, icoon); bij een geïnstalleerde app zitten die in de bundel.
@@ -24,6 +25,7 @@ const MAX_TEXT_BYTES = 1024 * 1024;
 const MAX_FILE_BYTES = 100 * 1024 * 1024;
 
 let backend: ChildProcess | null = null;
+let mainWindow: BrowserWindow | null = null;
 
 // De backend draait lokaal (Linux, macOS) of in WSL (Windows), via de login-shell zodat Claude's tools dezelfde
 // PATH en omgeving krijgen als in de terminal. PORT=0 laat hem zelf een vrije poort kiezen.
@@ -201,6 +203,12 @@ const createWindow = async () => {
       sandbox: true,
     },
   });
+  mainWindow = win;
+  // Het verborgen postvak-venster (inbox.ts) blijft bestaan: zonder dit zou de app niet stoppen als je dit venster sluit.
+  win.on('closed', () => {
+    mainWindow = null;
+    app.quit();
+  });
 
   let url = process.env.CLAUDE_UI_DEV_URL;
   if (!url) {
@@ -272,8 +280,15 @@ if (!app.requestSingleInstanceLock()) {
       ]),
     );
     setupUpdates();
+    setupInbox({
+      dir: inboxDir(app.getPath('userData')),
+      preload: path.join(bundleDir, 'electron/relay-preload.cjs'),
+      icon: path.join(bundleDir, 'electron/icon.png'),
+      mainWindow: () => mainWindow,
+    });
     return createWindow();
   });
   app.on('window-all-closed', () => app.quit());
+  app.on('before-quit', stopInbox);
   app.on('quit', () => backend?.kill());
 }

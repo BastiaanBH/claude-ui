@@ -628,6 +628,9 @@ const handleConnection = async (ws: WebSocket) => {
       case 'permission_response':
         session?.respond(event.id, event.decision);
         return;
+      case 'peer_result':
+        session?.peerResult(event.id, event.ok, event.text);
+        return;
     }
   };
 

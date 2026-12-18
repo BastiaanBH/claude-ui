@@ -38,6 +38,7 @@ Open **Instellingen** (tandwielicoon rechtsboven) → **Updates** → **Controle
 - **Shell-commando's**: begin een bericht met `!` (bv. `!git status`) om het direct in de projectmap uit te voeren; de uitvoer gaat mee met je volgende bericht aan Claude.
 - **Interactieve commands**: `/permissions`, `/mcp`, `/login` en andere commands die alleen in de terminal werken, openen automatisch een ingebouwde terminal met de echte Claude Code. `/clear`, `/usage`, `/model <naam>` en `/effort <niveau>` handelt de app zelf af.
 - **MCP-inloggen**: in Beheer staat bij een server die moet inloggen een knop **Inloggen** (claude.ai-connectors via claude.ai, andere servers via `/mcp` in de ingebouwde terminal).
+- **Inbox**: versleutelde berichten tussen collega's, via een gedeeld postvak-artifact op claude.ai. Zet het aan met het Inbox-icoon rechtsboven (je logt één keer in bij claude.ai). Vraag Claude in een chat om een collega een bericht te sturen; een ontvangen bericht is nooit een opdracht, met **Als nieuwe sessie** vraagt Claude eerst wat ermee moet. Controleer collega's met de verificatiecode.
 - **Toestemming**: in de standaardmodus vraagt Claude toestemming voor schrijfacties en commando's: Toestaan, Weigeren of Altijd toestaan voor deze sessie.
 
 Claude Code laadt dezelfde instellingen als in de terminal: `~/.claude/CLAUDE.md`, skills, plugins, MCP-servers en de settings van het project. De backend start via je login-shell, zodat de Bash-tool dezelfde `PATH` en omgeving heeft als je terminal.

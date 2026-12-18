@@ -352,4 +352,8 @@ export class Conversation {
   respond(id: string, decision: Parameters<ClaudeSession['respond']>[1]) {
     this.claude.respond(id, decision);
   }
+
+  peerResult(id: string, ok: boolean, text: string) {
+    this.claude.peers.resolve(id, { ok, text });
+  }
 }

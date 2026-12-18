@@ -22,14 +22,14 @@ const KLEUREN = [
   { naam: 'Rood', hex: '#d64545' },
 ];
 
-export const Row = ({ label, hint, fout, children }: { label: string; hint?: string; fout?: string; children: React.ReactNode }) => (
+export const Row = ({ label, hint, fout, children }: { label: string; hint?: string; fout?: string; children?: React.ReactNode }) => (
   <div className={styles.row}>
     <div className={styles.rowText}>
       <span className={styles.label}>{label}</span>
       {hint && <span className={styles.hint}>{hint}</span>}
       {fout && <span className={styles.fout}>{fout}</span>}
     </div>
-    <div className={styles.control}>{children}</div>
+    {children && <div className={styles.control}>{children}</div>}
   </div>
 );
 
@@ -265,6 +265,39 @@ const Accounts = () => {
   );
 };
 
+const Postvak = () => {
+  const inbox = useApp((s) => s.inbox);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  if (!inbox) {
+    return null;
+  }
+  const link = draft ?? inbox.link;
+  const apply = async (event: FormEvent) => {
+    event.preventDefault();
+    const message = await native?.inbox.setEnabled(inbox.enabled, link.trim());
+    setError(message ?? '');
+    if (!message) {
+      setDraft(null);
+    }
+  };
+  return (
+    <section className={styles.section}>
+      <h3 className={styles.heading}>Inbox</h3>
+      <Row label="Artifact van het postvak" hint="Leeg = het standaardpostvak" fout={error}>
+        <form className={styles.linkForm} onSubmit={(event) => void apply(event)}>
+          <input className={styles.linkInput} value={link} placeholder={inbox.defaultLink} onChange={(event) => setDraft(event.target.value)} aria-label="Link van het postvak-artifact" />
+          {draft !== null && draft !== inbox.link && (
+            <Knop maat="s" type="submit">
+              Toepassen
+            </Knop>
+          )}
+        </form>
+      </Row>
+    </section>
+  );
+};
+
 const SettingsPage = () => {
   const thema = useApp((s) => s.thema);
   const opacity = useApp((s) => s.opacity);
@@ -462,6 +495,7 @@ const SettingsPage = () => {
         </section>
       )}
       <Sneltoetsen />
+      <Postvak />
       <Updates />
     </Dialog>
   );

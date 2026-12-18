@@ -28,8 +28,10 @@
     "rehype-highlight": "^7.0.2",
     "remark-breaks": "^4.0.0",
     "remark-gfm": "^4.0.1",
+    "tweetnacl": "^1.0.3",
     "vertex": "github:Kristianvanderlinde/vertex",
     "ws": "^8.23.0",
+    "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
@@ -77,6 +79,7 @@
       "!**/*.map",
       "electron/icon.png",
       "electron/preload.cjs",
+      "electron/relay-preload.cjs",
       "package.json"
     ],
     "afterPack": "scripts/after-pack.cjs",

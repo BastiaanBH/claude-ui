@@ -1,4 +1,4 @@
-import { PanelLeftClose, PanelLeftOpen, Plus, Settings, SquareTerminal, X } from 'lucide-react';
+import { Inbox, PanelLeftClose, PanelLeftOpen, Plus, Settings, SquareTerminal, X } from 'lucide-react';
 import { DragEvent, MouseEvent, useEffect, useRef, useState } from 'react';
 import { native } from '../../native';
 import { Chip, Icoonknop } from '../../vertex';
@@ -7,6 +7,7 @@ import {
   closeTab,
   getTab,
   moveTab,
+  openInbox,
   openSettings,
   renameChat,
   reopenClosedTab,
@@ -186,6 +187,24 @@ const SettingsButton = () => {
   );
 };
 
+const InboxButton = () => {
+  const inbox = useApp((s) => s.inbox);
+  if (!inbox) {
+    return null;
+  }
+  const unread = inbox.items.filter((i) => !i.read).length;
+  const stuck = inbox.enabled && (inbox.status === 'login' || inbox.status === 'denied');
+  const title = unread ? `Inbox (${unread} ongelezen)` : stuck ? 'Inbox (berichten komen niet binnen)' : 'Inbox';
+  return (
+    <span className={styles.terminalKnop}>
+      <Icoonknop maat={32} onClick={() => openInbox()} aria-label={title} title={title}>
+        <Inbox size={16} />
+      </Icoonknop>
+      {(unread > 0 || stuck) && <span className={styles.terminalBadge}>{unread || '!'}</span>}
+    </span>
+  );
+};
+
 const TabBar = () => {
   const tabIds = useApp((s) => s.tabIds);
   const activeId = useApp((s) => s.activeId);
@@ -276,6 +295,7 @@ const TabBar = () => {
         </Icoonknop>
         {terminalCount > 0 && terminalHidden && <span className={styles.terminalBadge}>{terminalCount}</span>}
       </span>
+      <InboxButton />
       <SettingsButton />
     </div>
   );

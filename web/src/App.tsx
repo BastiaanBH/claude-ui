@@ -4,6 +4,7 @@ import AuthPanel from './components/AuthPanel/AuthPanel';
 import { ChatArea } from './components/ChatView/ChatView';
 import Composer from './components/Composer/Composer';
 import ConfigPanel from './components/ConfigPanel/ConfigPanel';
+import InboxPanel from './components/InboxPanel/InboxPanel';
 import ManagePanel from './components/ManagePanel/ManagePanel';
 import TerminalDialog from './components/TerminalDialog/TerminalDialog';
 import Notices from './components/Notices/Notices';
@@ -28,6 +29,7 @@ const App = () => {
   const usageOpen = useStore((s) => s.usageOpen);
   const authOpen = useStore((s) => s.authOpen);
   const settingsOpen = useStore((s) => s.settingsOpen);
+  const inboxOpen = useApp((s) => s.inboxOpen);
   const poppetjeShowcase = useApp((s) => s.poppetjeShowcase);
   const configOpen = useStore((s) => s.configOpen);
   const sidebarOpen = useStore((s) => s.sidebarOpen);
@@ -67,6 +69,7 @@ const App = () => {
       {usageOpen && <UsagePanel />}
       {authOpen && <AuthPanel />}
       {settingsOpen && <SettingsPage />}
+      {inboxOpen && <InboxPanel />}
       {poppetjeShowcase && <PoppetjeShowcase />}
       <Notices />
       {(kerst || sneeuw) && <Kerst kerst={kerst} sneeuw={sneeuw} />}

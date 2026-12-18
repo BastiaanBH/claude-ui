@@ -171,6 +171,9 @@ export type ServerEvent =
   | { type: 'pty_exit'; id: string; code: number }
   | { type: 'image'; id: string; path: string; dataUrl: string | null; error?: string }
   | { type: 'notice'; message: string }
+  /** De app antwoordt met peer_result. */
+  | { type: 'peer_request'; id: string; action: 'list' }
+  | { type: 'peer_request'; id: string; action: 'send'; to: string; message: string }
   | { type: 'error'; message: string };
 
 export type ClientEvent =
@@ -223,4 +226,5 @@ export type ClientEvent =
   | { type: 'subagent'; toolUseId: string }
   | { type: 'mcp_toggle'; name: string; enabled: boolean }
   | { type: 'mcp_reconnect'; name: string; quiet?: boolean }
-  | { type: 'permission_response'; id: string; decision: PermissionDecision };
+  | { type: 'permission_response'; id: string; decision: PermissionDecision }
+  | { type: 'peer_result'; id: string; ok: boolean; text: string };

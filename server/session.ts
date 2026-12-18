@@ -28,6 +28,7 @@ import type {
 import { AUTO_MODEL } from '../shared/protocol.js';
 import { compactBashOutput } from './bashOutput.js';
 import { claudeEnv, cliAutoCompactModelSettingsSync, readChromeEnabledSync } from './config.js';
+import { PeerTools, PEERS_SERVER } from './peers.js';
 import { providerOf } from './providers/catalog.js';
 import { assistantBlocks, toolResults, toolSummary } from './mapMessages.js';
 import { accountConfigDir, DEFAULT_ACCOUNT_ID, duplicateConnectors, saveContextMax, saveLimits, savedContextMax, savedLimits, savedUi } from './projects.js';
@@ -174,6 +175,7 @@ export class ClaudeSession {
   /** Tokentotalen tot nu toe (modelUsage telt op over de hele sessie); null = onbekend, bij een hervatte sessie. */
   private usageTotals: Usage | null;
   private readonly q: Query;
+  readonly peers: PeerTools;
 
   constructor(
     cwd: string,
@@ -188,6 +190,7 @@ export class ClaudeSession {
     const claudeDir = accountConfigDir(accountId);
     const autoCompactModels = cliAutoCompactModelSettingsSync(cwd, claudeDir);
     const chromeEnabled = readChromeEnabledSync(claudeDir);
+    this.peers = new PeerTools(send);
     this.q = query({
       prompt: this.queue,
       options: {
@@ -206,6 +209,7 @@ export class ClaudeSession {
         // Alleen nodig zodat de gebruiker zelf 'bypassPermissions' kan kiezen; zonder die keuze verandert er niets.
         allowDangerouslySkipPermissions: true,
         settingSources: ['user', 'project', 'local'],
+        mcpServers: { [PEERS_SERVER]: this.peers.server() },
         skills: 'all',
         settings: {
           deniedMcpServers: duplicateConnectors(accountId).map((serverName) => ({ serverName })),
@@ -643,6 +647,7 @@ export class ClaudeSession {
       clearTimeout(timer);
     }
     this.subagentTimers.clear();
+    this.peers.close();
     this.cancelPending('Sessie gesloten.');
     this.queue.close();
     this.abort.abort();

@@ -8,7 +8,35 @@ export type UpdateState =
   | { status: 'downloading'; percent: number }
   | { status: 'error'; message: string };
 
+export type PeerTrust = 'verified' | 'known' | 'changed';
+export type InboxItem = { id: string; ts: number; from: string; trust: PeerTrust; body: string; read: boolean };
+export type InboxPeer = { id: string; account: string; host: string; trust: PeerTrust };
+export type InboxStatus = 'off' | 'connecting' | 'login' | 'ready' | 'denied' | 'error';
+export type InboxState = {
+  enabled: boolean;
+  status: InboxStatus;
+  statusText: string;
+  /** Leeg = defaultLink. */
+  link: string;
+  defaultLink: string;
+  peers: InboxPeer[];
+  items: InboxItem[];
+};
+
 type ClaudeUiBridge = {
+  inbox: {
+    state: () => Promise<InboxState>;
+    setEnabled: (on: boolean, link?: string) => Promise<string | null>;
+    login: () => Promise<void>;
+    retry: () => Promise<void>;
+    mark: (ids: string[], read: boolean) => Promise<void>;
+    remove: (ids: string[]) => Promise<void>;
+    safetyCode: (peerId: string) => Promise<string | null>;
+    trust: (peerId: string, verified: boolean) => Promise<void>;
+    send: (to: string, message: string) => Promise<{ ok: boolean; text: string }>;
+    onChange: (callback: (state: InboxState) => void) => void;
+    onOpen: (callback: (itemId: string) => void) => void;
+  };
   updates: {
     version: () => Promise<string>;
     state: () => Promise<UpdateState>;

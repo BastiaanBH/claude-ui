@@ -19,5 +19,18 @@ contextBridge.exposeInMainWorld('claudeUi', {
     restart: () => ipcRenderer.invoke('update-restart'),
     onState: (callback) => ipcRenderer.on('update-state', (_event, state) => callback(state)),
   },
+  inbox: {
+    state: () => ipcRenderer.invoke('inbox-state'),
+    setEnabled: (on, link) => ipcRenderer.invoke('inbox-set-enabled', on, link),
+    login: () => ipcRenderer.invoke('inbox-login'),
+    retry: () => ipcRenderer.invoke('inbox-retry'),
+    mark: (ids, read) => ipcRenderer.invoke('inbox-mark', ids, read),
+    remove: (ids) => ipcRenderer.invoke('inbox-delete', ids),
+    safetyCode: (peerId) => ipcRenderer.invoke('inbox-safety-code', peerId),
+    trust: (peerId, verified) => ipcRenderer.invoke('inbox-trust', peerId, verified),
+    send: (to, message) => ipcRenderer.invoke('inbox-send', to, message),
+    onChange: (callback) => ipcRenderer.on('inbox-changed', (_event, state) => callback(state)),
+    onOpen: (callback) => ipcRenderer.on('inbox-open', (_event, itemId) => callback(itemId)),
+  },
   readDroppedFiles: (files) => ipcRenderer.invoke('read-paths', files.map((file) => webUtils.getPathForFile(file))),
 });
